@@ -80,9 +80,12 @@ class FakeAnthropic:
                 400, json={"type": "error", "error": {"type": "invalid_request_error", "message": problem}}
             )
         if not self._queue:
-            raise AssertionError(
-                f"Unexpected API call #{len(self.requests)}: no responses left in the fake. "
+            message = (
+                f"[fake server] Unexpected API call #{len(self.requests)}: no responses left in the fake. "
                 "Is your code calling the API more often than it should (for example, looping)?"
+            )
+            return httpx2.Response(
+                400, json={"type": "error", "error": {"type": "invalid_request_error", "message": message}}
             )
         response = self._queue.pop(0)
         if isinstance(response, tuple) and response[0] == "error":

@@ -14,7 +14,6 @@ from triage.config import Settings
 from triage.llm import LLMClient
 from triage.repository import TriageRepository
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -28,6 +27,7 @@ def run(folder: Path, repo: TriageRepository, llm: LLMClient) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser(description="Triage a folder of customer messages")
     parser.add_argument("folder", type=Path)
     parser.add_argument("--db", default=None, help="SQLite file for the results")

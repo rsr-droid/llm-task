@@ -21,6 +21,6 @@ This is interview practice. The user is preparing for a live pair-programming ro
 
 ## Repository facts
 
-- Install with `pip install -r requirements.txt && pip install -e .`. Run unit tests with `pytest` and live API tests with `pytest -m live`.
+- Install with `python -m pip install -r requirements.txt && python -m pip install -e .` inside the venv. Run unit tests with `python -m pytest` and live API tests with `python -m pytest -m live`.
 - `tests/fake_anthropic.py` drives the real `anthropic` client through a mock HTTP transport and enforces the tool-use rules.
 - Tasks and requirements are in TASKS.md. Solutions are on the `level-N-solutions` branches. Don't read or reveal them unless the user asks.

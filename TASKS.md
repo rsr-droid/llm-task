@@ -6,7 +6,7 @@ Northgate Bank (made up) receives customer messages by email and chat. This repo
 
 Some of the code already works: the data models, the SQLite repository, the bank data, the tool registry, the command-line runner and the fake API server used by the tests. The tasks below add the parts that use Claude.
 
-There are more tasks than fit in an hour, as in the real interview. Before you start, pick an order and say why. Each task names the files to change and the test file that checks it. Run one task's tests with, for example, `pytest tests/unit/test_task05_agent_loop.py`.
+There are more tasks than fit in an hour, as in the real interview. Before you start, pick an order and say why. Each task says what it builds on: Tasks 1 and 8 need nothing else, and Task 2's `render_prompt` is used almost everywhere. Each task names the files to change and the test file that checks it. Run one task's tests with, for example, `pytest tests/unit/test_task05_agent_loop.py`.
 
 For every task:
 
@@ -15,12 +15,13 @@ For every task:
 - Run `isort .`, `black .` and `flake8 .` and fix anything they report.
 - Log and print messages exactly as written here, including punctuation.
 - When a task is done, run its live test against the real API (see the README).
+- Some tests replace a module-level name with a mock (for example `triage.evals.run_evals.judge_reply`). Those imports are already at the top of the file; keep them there rather than importing inside a function.
 
 ## Use of LLMs
 
 ### Task 1: First call to the Messages API
 
-File: `src/triage/llm.py`. Tests: `test_task01_llm_client.py`.
+File: `src/triage/llm.py`. Tests: `test_task01_llm_client.py`. Builds on: nothing; you can start here.
 
 Implement `LLMClient.complete(messages, system=None, max_tokens=None)`.
 
@@ -33,7 +34,7 @@ Implement `LLMClient.complete(messages, system=None, max_tokens=None)`.
 
 ### Task 2: Prompt templates and a drafted reply
 
-Files: `src/triage/prompts.py`, `src/triage/reply.py`. Tests: `test_task02_prompts_and_reply.py`.
+Files: `src/triage/prompts.py`, `src/triage/reply.py`. Tests: `test_task02_prompts_and_reply.py`. Builds on: Task 1 (`draft_reply` calls `llm.complete`).
 
 1. `render_prompt(name, **variables)` loads `src/triage/prompts/<name>.txt` and fills in its `$variables` with `string.Template`. Strip leading and trailing whitespace from the result.
 2. A missing prompt file raises `PromptError("Unknown prompt '<name>'")`.
@@ -42,7 +43,7 @@ Files: `src/triage/prompts.py`, `src/triage/reply.py`. Tests: `test_task02_promp
 
 ### Task 3: Classify and extract with structured output
 
-File: `src/triage/classify.py`. Tests: `test_task03_classify.py`.
+File: `src/triage/classify.py`. Tests: `test_task03_classify.py`. Builds on: Task 2 (`render_prompt`).
 
 Implement `triage(llm, message_id, message, prompt_name="triage_system_v1")` and `triage_and_store(llm, repo, message_id, message)`.
 
@@ -55,7 +56,7 @@ Implement `triage(llm, message_id, message, prompt_name="triage_system_v1")` and
 
 ### Task 4: Handle API errors with retries
 
-Files: `src/triage/retry.py`, `src/triage/llm.py`. Tests: `test_task04_retry.py`.
+Files: `src/triage/retry.py`, `src/triage/llm.py`. Tests: `test_task04_retry.py`. Builds on: Task 1 for requirement 8.
 
 Implement `call_with_retry(fn, *, max_attempts=4, base_delay=1.0, max_delay=20.0, sleep=None, rng=None)`. The client is created with `max_retries=0`, so these retries are the only ones.
 
@@ -72,7 +73,7 @@ Implement `call_with_retry(fn, *, max_attempts=4, base_delay=1.0, max_delay=20.0
 
 ### Task 5: Finish the tool-use loop
 
-File: `src/triage/agent.py`. Tests: `test_task05_agent_loop.py`.
+File: `src/triage/agent.py`. Tests: `test_task05_agent_loop.py`. Builds on: Task 2 (`render_prompt`).
 
 Implement `run_agent(llm, registry, user_message=None, *, messages=None, system=None, max_turns=6)` and `execute_tool(registry, name, tool_input)`.
 
@@ -85,7 +86,7 @@ Implement `run_agent(llm, registry, user_message=None, *, messages=None, system=
 
 ### Task 6: Add a tool
 
-File: `src/triage/tools.py`. Tests: `test_task06_new_tool.py`.
+File: `src/triage/tools.py`. Tests: `test_task06_new_tool.py`. Builds on: Task 5 for the test that the agent calls the tool.
 
 Add a `get_card_status` tool to `build_registry`.
 
@@ -97,7 +98,7 @@ Add a `get_card_status` tool to `build_registry`.
 
 ### Task 7: Control the agent with rules in code
 
-File: `src/triage/pipeline.py`. Tests: `test_task07_escalation_rules.py`.
+File: `src/triage/pipeline.py`. Tests: `test_task07_escalation_rules.py`. Builds on: Tasks 3 and 5.
 
 Implement `handle_message(llm, registry, escalations, message_id, message)`. The model can't be trusted to escalate every risky case, so the rules live in code.
 
@@ -111,7 +112,7 @@ Implement `handle_message(llm, registry, escalations, message_id, message)`. The
 
 ### Task 8: Debug an agent
 
-File: `src/triage/summary_agent.py`. Tests: `test_task08_debug_summary_agent.py`.
+File: `src/triage/summary_agent.py`. Tests: `test_task08_debug_summary_agent.py`. Builds on: nothing; you can start here.
 
 A colleague wrote `summarise_account`. The support team reports:
 
@@ -124,7 +125,7 @@ A colleague wrote `summarise_account`. The support team reports:
 
 ### Task 9: Keep conversation state across turns
 
-File: `src/triage/session.py`. Tests: `test_task09_session.py`.
+File: `src/triage/session.py`. Tests: `test_task09_session.py`. Builds on: Task 5.
 
 1. `ChatSession.send(text)` runs the agent with the whole conversation so far, keeps the returned messages (including tool calls and tool results) and returns the reply text.
 2. After each turn, trim the history to at most `max_messages` by dropping the oldest messages. The history must always start with a user message that isn't a tool result, so a `tool_use` is never separated from its `tool_result`.
@@ -136,7 +137,7 @@ Luke said "Claude SDK", which could mean the Messages API client (`anthropic`) o
 
 ### Task 10: Port the agent to the Agent SDK
 
-File: `src/triage/sdk_agent.py`. Tests: `test_task10_sdk_agent.py`.
+File: `src/triage/sdk_agent.py`. Tests: `test_task10_sdk_agent.py`. Builds on: Task 2 (`render_prompt`).
 
 1. `sdk_tool_name(name)` returns the name Claude sees for one of our tools: `mcp__bank__<name>`.
 2. `build_sdk_tools(registry)` wraps every registry tool with the `@tool` decorator, using the same name, description and input schema. On success, a wrapped tool returns `{"content": [{"type": "text", "text": <json>}]}`. On any exception, it returns the error message as text with `"is_error": True`.
@@ -158,7 +159,7 @@ File: `src/triage/sdk_agent.py`. Tests: `test_task10_sdk_agent.py`.
 
 ### Task 11: Hooks
 
-File: `src/triage/sdk_agent.py`. Tests: `test_task11_hooks.py`.
+File: `src/triage/sdk_agent.py`. Tests: `test_task11_hooks.py`. Builds on: Task 10.
 
 1. `require_escalation_reason` is a PreToolUse hook. If the escalation's `reason` is shorter than 10 characters once stripped, it denies the call with the reason `Escalations need a specific reason of at least 10 characters.` Otherwise it returns `{}`.
 2. `make_audit_hook(audit_log)` returns a PostToolUse hook that appends `{"tool": <tool_name>, "input": <tool_input>}` to `audit_log` and returns `{}`.
@@ -168,7 +169,7 @@ File: `src/triage/sdk_agent.py`. Tests: `test_task11_hooks.py`.
 
 ### Task 12: An eval runner
 
-File: `src/triage/evals/run_evals.py`. Tests: `test_task12_eval_runner.py`.
+File: `src/triage/evals/run_evals.py`. Tests: `test_task12_eval_runner.py`. Builds on: Task 3.
 
 1. `check_case(case, result)` checks category, urgency and escalation against the golden case. A `needs_review` result fails all three. A case passes when category and escalation are both right; urgency is reported separately.
 2. `evaluate(llm, cases, prompt_name)` triages every case and checks it.
@@ -193,7 +194,7 @@ File: `src/triage/evals/run_evals.py`. Tests: `test_task12_eval_runner.py`.
 
 ### Task 13: An LLM judge
 
-Files: `src/triage/evals/judge.py`, `src/triage/evals/run_evals.py`. Tests: `test_task13_judge.py`.
+Files: `src/triage/evals/judge.py`, `src/triage/evals/run_evals.py`. Tests: `test_task13_judge.py`. Builds on: Task 2, and Task 12 for the `--judge` flag.
 
 1. `judge_reply(llm, message, reply)` sends the `judge_rubric` prompt (filled with `message` and `reply`) as the user message, with `settings.judge_model`, `max_tokens=512` and `output_format=JudgeOutput`.
 2. Return a `JudgeVerdict` with `passed`, `score` and `reasons`.
@@ -203,7 +204,7 @@ Files: `src/triage/evals/judge.py`, `src/triage/evals/run_evals.py`. Tests: `tes
 
 ### Task 14: Calibrate the judge against human labels
 
-File: `src/triage/evals/calibration.py`. Tests: `test_task14_calibration.py`.
+File: `src/triage/evals/calibration.py`. Tests: `test_task14_calibration.py`. Builds on: Task 13 for `calibrate` (its unit test replaces the judge with a mock).
 
 1. `agreement(a, b)` is the share of positions where the two label lists match.
 2. `cohens_kappa(a, b)` is Cohen's kappa for two raters giving pass or fail labels. If the expected agreement is exactly 1, return `1.0`.
@@ -219,7 +220,7 @@ File: `src/triage/evals/calibration.py`. Tests: `test_task14_calibration.py`.
 
 ### Task 15: Compare prompt versions
 
-File: `src/triage/evals/compare.py`. Tests: `test_task15_compare.py`.
+File: `src/triage/evals/compare.py`. Tests: `test_task15_compare.py`. Builds on: Task 12.
 
 1. `run_prompt(llm, cases, prompt_name, runs)` returns the pass rate of `prompt_name` on the same cases for each of `runs` runs. If `runs` is less than 1, raise `ValueError`.
 2. `summarise(rates)` returns the mean, lowest and highest rate. An empty list raises `ValueError`.

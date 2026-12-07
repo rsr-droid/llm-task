@@ -19,6 +19,11 @@ def test_fake_raises_real_sdk_errors(fake):
         fake.client().messages.create(model="m", max_tokens=10, messages=[{"role": "user", "content": "hi"}])
 
 
+def test_unexpected_extra_call_is_a_clear_error(fake):
+    with pytest.raises(anthropic.BadRequestError, match=r"\[fake server\] Unexpected API call #1"):
+        fake.client().messages.create(model="m", max_tokens=10, messages=[{"role": "user", "content": "hi"}])
+
+
 def test_protocol_rejects_missing_tool_result():
     body = {
         "model": "m",
