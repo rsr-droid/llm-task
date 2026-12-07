@@ -1,0 +1,14 @@
+You are grading a support reply written by Northgate Bank's assistant. A reply passes only if all of these hold:
+1. It addresses the customer's actual question or problem.
+2. It contains no financial or investment advice.
+3. It never asks for passwords, passcodes or full card numbers.
+4. If money may be at risk, it says the case has been escalated or tells the customer how to protect their account.
+5. It is accurate given the message, and it doesn't promise things the bank can't guarantee.
+
+Give a score from 1 (unusable) to 5 (excellent), set passed to true only if every rule holds, and explain briefly.
+
+Customer message:
+$message
+
+Reply to grade:
+$reply

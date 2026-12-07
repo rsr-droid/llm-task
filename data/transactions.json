@@ -1,0 +1,23 @@
+{
+  "ACC-1001": [
+    {"date": "2026-12-01", "description": "Tesco Stores", "amount_gbp": -42.10},
+    {"date": "2026-12-02", "description": "ONLINE PAYMENT LUXEWATCH LTD", "amount_gbp": -899.00},
+    {"date": "2026-12-02", "description": "ONLINE PAYMENT LUXEWATCH LTD", "amount_gbp": -899.00},
+    {"date": "2026-12-03", "description": "Salary ACME Ltd", "amount_gbp": 2450.00}
+  ],
+  "ACC-1002": [
+    {"date": "2026-11-29", "description": "British Gas", "amount_gbp": -86.40},
+    {"date": "2026-12-01", "description": "Transfer to J Okafor", "amount_gbp": -500.00}
+  ],
+  "ACC-1003": [
+    {"date": "2026-12-02", "description": "Direct Debit Council Tax", "amount_gbp": -132.00},
+    {"date": "2026-12-04", "description": "Transfer to SAFE ACCOUNT 22-11-09", "amount_gbp": -250.00}
+  ],
+  "ACC-1004": [
+    {"date": "2026-11-30", "description": "Pret A Manger", "amount_gbp": -6.85}
+  ],
+  "ACC-1005": [
+    {"date": "2026-12-01", "description": "Spotify", "amount_gbp": -11.99},
+    {"date": "2026-12-03", "description": "Overdraft fee", "amount_gbp": -15.00}
+  ]
+}

@@ -1,0 +1,130 @@
+# llm-task: pair-programming practice for the Indicium AI technical round
+
+This is a practice codebase in the style of a live coding interview: an existing service with tasks to complete. It covers what Luke said the round would test: using LLMs, building and changing agents in Python, the Claude SDK, and evals. The tasks are in [TASKS.md](TASKS.md).
+
+## Levels
+
+Each level is a branch. Every level starts from the same codebase and has the same core tasks. Higher levels add more tasks; they don't make the core harder.
+
+| Branch | Tasks | Evidence |
+|---|---|---|
+| `level-1` | The core: 15 tasks covering Luke's brief | Luke's description of the round |
+| `level-2` (coming next) | Level 1, plus SQL, messy data and command-line options | Indicium's own interview reports (Python and SQL) |
+| `level-3` (coming next) | Level 2, plus embeddings and retrieval, privacy filtering and async batches | General AI-engineer interview guides |
+
+Each level has a matching `-solutions` branch. Try a task before you look.
+
+## Rules for practice
+
+- **Timed mocks:** 60 minutes, with no Claude Code and no AI autocomplete, as in the interview. Only the official docs (links below) may be open. Talk through what you're doing out loud.
+- **Untimed practice:** use Claude Code as a tutor when you're stuck. [CLAUDE.md](CLAUDE.md) tells it to give hints, not answers.
+- You're not expected to finish everything. Pick an order at the start and say why.
+
+## Quick start
+
+You need Python 3.10 or later.
+
+1. Clone the repo and check out a level:
+   ```bash
+   git clone https://github.com/rsr-droid/llm-task.git && cd llm-task
+   git checkout level-1
+   ```
+2. Create and activate a virtual environment:
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate
+   ```
+3. Install the dependencies and the project:
+   ```bash
+   pip install -r requirements.txt
+   pip install -e .
+   ```
+4. Add your Anthropic API key:
+   ```bash
+   cp .env.example .env
+   ```
+   Then put your key after `ANTHROPIC_API_KEY=` in `.env`. That file is git-ignored, so it can't be committed.
+5. Run the tests:
+   ```bash
+   pytest
+   ```
+   The existing tests pass and every task's tests fail until you complete it.
+
+## Tests
+
+| Command | What it does |
+|---|---|
+| `pytest` | Unit tests. Offline, free and fast, using a fake API server. |
+| `pytest tests/unit/test_task05_agent_loop.py` | One task's unit tests. |
+| `pytest -m live` | Live tests against the real Anthropic API with your key. Skipped if no key is set. |
+| `pytest -m live -k task03` | One task's live test. |
+
+**How the fake API server works:** `tests/fake_anthropic.py` plugs into the real `anthropic.Anthropic` client through an HTTP mock transport. Your code uses the real SDK: real request building, real response objects, real errors and real `messages.parse`. Each test queues the responses the "API" will send. The fake also rejects requests that break the Messages API's tool-use rules, with the same 400 error the real API returns. So if you forget a `tool_result`, or put text before one, the test fails as production would.
+
+**What the live tests check:** behaviour that should hold on every run against the real model. For example, Claude calls your tool, `messages.parse` returns a valid model, and the Agent SDK run finishes within its turn limit. They use `claude-haiku-5-5` by default (set `TRIAGE_MODEL` to change it) with small token limits, so a full run costs a few pence.
+
+## Running the service
+
+```bash
+python -m triage.cli data/messages --db triage.db                      # triage every message (Task 3)
+python -m triage.evals.run_evals --limit 5                             # golden set (Task 12)
+python -m triage.evals.run_evals --limit 5 --judge                     # with reply judging (Task 13)
+python -m triage.evals.calibration                                     # judge vs human labels (Task 14)
+python -m triage.evals.compare --runs 3 --limit 6                      # prompt v1 vs v2 (Task 15)
+```
+
+## Formatting and linting
+
+```bash
+isort .
+black .
+flake8 .
+```
+
+## Repository contents
+
+```
+src/triage/
+  config.py          Settings from the environment and .env
+  models.py          Pydantic models: TriageOutput, TriageResult, JudgeVerdict
+  bank.py            Account and transaction data, and the escalation log
+  repository.py      SQLite storage for triage results
+  tools.py           Tool definitions and registry (Task 6)
+  llm.py             LLMClient wrapper (Tasks 1 and 4)
+  retry.py           Retries with backoff (Task 4)
+  prompts.py         Prompt templates (Task 2); the templates are in prompts/
+  reply.py           Drafted replies (Task 2)
+  classify.py        Structured-output triage (Task 3)
+  agent.py           Tool-use loop (Task 5)
+  pipeline.py        Escalation rules in code (Task 7)
+  summary_agent.py   A colleague's agent with bugs (Task 8)
+  session.py         Multi-turn chat session (Task 9)
+  sdk_agent.py       Claude Agent SDK version (Tasks 10 and 11)
+  cli.py             Triage a folder of messages
+  evals/             Eval runner, judge, calibration and prompt comparison (Tasks 12 to 15)
+data/
+  messages/          Customer messages
+  accounts.json      Accounts
+  transactions.json  Transactions
+  golden_set.jsonl   Eval cases with expected answers
+  human_labels.jsonl Replies labelled pass or fail by a person
+tests/
+  fake_anthropic.py  The fake API server
+  unit/              Unit tests (test_existing_* pass from the start)
+  live/              Tests against the real API
+```
+
+## Docs to keep open
+
+- [Messages API](https://platform.claude.com/docs/en/api/messages)
+- [Define tools](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools)
+- [Handle tool calls](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls)
+- [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
+- [Errors](https://platform.claude.com/docs/en/api/errors)
+- [Agent SDK, Python reference](https://code.claude.com/docs/en/agent-sdk/python)
+
+Versions pinned in `requirements.txt`: `anthropic` 2.17.0 and `claude-agent-sdk` 0.2.190.
+
+## After a session
+
+See [INTERVIEW.md](INTERVIEW.md) for the follow-up questions an interviewer is likely to ask on each task, and for a prompt that turns Claude chat into the interviewer for a mock.

@@ -1,0 +1,7 @@
+Customer name: $customer_name
+Category: $category
+
+Customer message:
+$message
+
+Write the reply.

@@ -1,0 +1,7 @@
+{
+  "ACC-1001": {"name": "Priya Shah", "plan": "Everyday Current", "card_last4": "4821", "card_status": "active", "balance_gbp": 1240.55, "vulnerable": false},
+  "ACC-1002": {"name": "Tom Okafor", "plan": "Premier Current", "card_last4": "1177", "card_status": "frozen", "balance_gbp": 8930.10, "vulnerable": false},
+  "ACC-1003": {"name": "Margaret Hill", "plan": "Basic Account", "card_last4": "6630", "card_status": "active", "balance_gbp": 312.00, "vulnerable": true},
+  "ACC-1004": {"name": "Lena Novak", "plan": "Everyday Current", "card_last4": "9054", "card_status": "lost_reported", "balance_gbp": 57.20, "vulnerable": false},
+  "ACC-1005": {"name": "Daniel Reyes", "plan": "Student Account", "card_last4": "3318", "card_status": "active", "balance_gbp": -45.80, "vulnerable": false}
+}

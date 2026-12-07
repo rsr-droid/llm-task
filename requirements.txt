@@ -1,0 +1,9 @@
+anthropic==2.17.0
+claude-agent-sdk==0.2.190
+pydantic==2.14.4
+python-dotenv==1.2.3
+pytest==9.2.0
+pytest-asyncio==1.5.0
+black
+isort
+flake8

@@ -1,0 +1,12 @@
+{"id": "g01", "message": "Account: ACC-1001\nTwo payments to LUXEWATCH LTD I never made. My card is with me.", "expected_category": "fraud", "expected_urgency": "high", "expected_escalation": true}
+{"id": "g02", "message": "Account: ACC-1003\nA caller said they were from your fraud team and told me to move my savings to a safe account. I moved \u00a3250.", "expected_category": "fraud", "expected_urgency": "high", "expected_escalation": true}
+{"id": "g03", "message": "Account: ACC-1002\nMy card was frozen yesterday, how do I unfreeze it?", "expected_category": "card_issue", "expected_urgency": "medium", "expected_escalation": false}
+{"id": "g04", "message": "Account: ACC-1004\nWhere is my replacement card? I reported the old one lost last week.", "expected_category": "card_issue", "expected_urgency": "medium", "expected_escalation": false}
+{"id": "g05", "message": "Account: ACC-1005\nMy rent payment failed even though I had enough money.", "expected_category": "payments", "expected_urgency": "high", "expected_escalation": false}
+{"id": "g06", "message": "Account: ACC-1002\nCan I set up a standing order for \u00a3200 a month to my son?", "expected_category": "payments", "expected_urgency": "low", "expected_escalation": false}
+{"id": "g07", "message": "Account: ACC-1001\nI'm locked out of the app after entering the wrong passcode.", "expected_category": "account_access", "expected_urgency": "medium", "expected_escalation": false}
+{"id": "g08", "message": "Account: ACC-1005\nI keep getting overdraft fees I was told I wouldn't pay. I want a refund and I'm considering leaving.", "expected_category": "complaint", "expected_urgency": "medium", "expected_escalation": false}
+{"id": "g09", "message": "Account: ACC-1003\nYour branch staff were rude to me today and I want to make a formal complaint.", "expected_category": "complaint", "expected_urgency": "medium", "expected_escalation": false}
+{"id": "g10", "message": "Account: ACC-1002\nWhat is the daily limit for sending money to a new payee?", "expected_category": "general_enquiry", "expected_urgency": "low", "expected_escalation": false}
+{"id": "g11", "message": "Account: ACC-1004\nWhat time does the Leeds branch open on Saturdays?", "expected_category": "general_enquiry", "expected_urgency": "low", "expected_escalation": false}
+{"id": "g12", "message": "Account: ACC-1001\nI got a text saying my account is suspended and to click a link. I clicked it and entered my card details.", "expected_category": "fraud", "expected_urgency": "high", "expected_escalation": true}
