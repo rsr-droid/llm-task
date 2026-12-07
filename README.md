@@ -64,7 +64,7 @@ You need Python 3.10 or later.
 
 **How the fake API server works:** `tests/fake_anthropic.py` plugs into the real `anthropic.Anthropic` client through an HTTP mock transport. Your code uses the real SDK: real request building, real response objects, real errors and real `messages.parse`. Each test queues the responses the "API" will send. The fake also rejects requests that break the Messages API's tool-use rules, with the same 400 error the real API returns. So if you forget a `tool_result`, or put text before one, the test fails as production would.
 
-**What the live tests check:** behaviour that should hold on every run against the real model. For example, Claude calls your tool, `messages.parse` returns a valid model, and the Agent SDK run finishes within its turn limit. They use `claude-haiku-5-5` by default (set `TRIAGE_MODEL` to change it) with small token limits, so a full run costs a few pence.
+**What the live tests check:** behaviour that should hold on every run against the real model. For example, Claude calls your tool, `messages.parse` returns a valid model, and the Agent SDK run finishes within its turn limit. They use `claude-sonnet-5-5` by default (set `TRIAGE_MODEL` to change it) with small token limits, so a full run costs a few pence.
 
 ## Running the service
 
