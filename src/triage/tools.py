@@ -28,6 +28,10 @@ class ToolRegistry:
     def __init__(self, tools: list[Tool]) -> None:
         self._tools = {tool.name: tool for tool in tools}
 
+    def register(self, tool: Tool) -> None:
+        """Add a tool, replacing any tool with the same name."""
+        self._tools[tool.name] = tool
+
     def definitions(self) -> list[dict[str, Any]]:
         return [tool.definition() for tool in self._tools.values()]
 

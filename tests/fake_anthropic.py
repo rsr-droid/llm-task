@@ -8,6 +8,7 @@ the same 400 error the real API returns, so protocol mistakes fail here as they 
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import json
 from typing import Any
@@ -58,8 +59,12 @@ class FakeAnthropic:
     def __init__(self) -> None:
         self._queue: list[Any] = []
         self.requests: list[dict] = []
+        self.in_flight = 0
+        self.max_in_flight = 0
 
     def queue(self, *responses: Any) -> "FakeAnthropic":
+        """Queue responses in order. Each is a response dict, an error_response(...), or a function that takes the
+        request body and returns either (useful when concurrent requests arrive in any order)."""
         self._queue.extend(responses)
         return self
 
@@ -70,6 +75,24 @@ class FakeAnthropic:
     def client(self) -> anthropic.Anthropic:
         transport = httpx2.MockTransport(self._handle)
         return anthropic.Anthropic(api_key="test-key", http_client=httpx2.Client(transport=transport), max_retries=0)
+
+    def async_client(self, delay: float = 0.0) -> anthropic.AsyncAnthropic:
+        """An AsyncAnthropic client on the same fake. `delay` (seconds) keeps requests in flight so tests can
+        check concurrency limits through `max_in_flight`."""
+
+        async def handle(request: httpx2.Request) -> httpx2.Response:
+            self.in_flight += 1
+            self.max_in_flight = max(self.max_in_flight, self.in_flight)
+            try:
+                await asyncio.sleep(delay)
+                return self._handle(request)
+            finally:
+                self.in_flight -= 1
+
+        transport = httpx2.MockTransport(handle)
+        return anthropic.AsyncAnthropic(
+            api_key="test-key", http_client=httpx2.AsyncClient(transport=transport), max_retries=0
+        )
 
     def _handle(self, request: httpx2.Request) -> httpx2.Response:
         body = json.loads(request.content)
@@ -88,6 +111,8 @@ class FakeAnthropic:
                 400, json={"type": "error", "error": {"type": "invalid_request_error", "message": message}}
             )
         response = self._queue.pop(0)
+        if callable(response):  # a responder: builds the response from the request body
+            response = response(body)
         if isinstance(response, tuple) and response[0] == "error":
             _, status, payload, headers = response
             return httpx2.Response(status, json=payload, headers=headers)

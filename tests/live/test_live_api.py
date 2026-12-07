@@ -6,14 +6,23 @@ They use the model in TRIAGE_MODEL (default claude-haiku-5-5) and small token li
 a few pence. Model output varies, so these check behaviour that should hold on every run, not exact wording.
 """
 
+import asyncio
+import importlib.util
+import os
+
+import anthropic
 import pytest
 
 from triage.agent import run_agent
+from triage.batch import triage_batch
 from triage.classify import triage
+from triage.config import Settings
 from triage.evals.judge import judge_reply
 from triage.llm import LLMClient
+from triage.policy_qa import NOT_FOUND, answer_policy_question
 from triage.reply import draft_reply
 from triage.sdk_agent import run_sdk_agent, sdk_tool_name
+from triage.search import KeywordIndex, chunk_all, load_policies
 
 pytestmark = pytest.mark.live
 
@@ -76,3 +85,74 @@ async def test_task10_and_11_sdk_agent(registry):
     assert sdk_tool_name("get_card_status") in run.tool_calls
     assert run.num_turns <= 8
     assert any(entry["tool"] == sdk_tool_name("get_card_status") for entry in audit_log)
+
+
+# ---- Level 3 ----
+
+LOCAL_VOYAGE = os.getenv("VOYAGE_MODEL", "").endswith("-nano") and importlib.util.find_spec("sentence_transformers")
+needs_voyage = pytest.mark.skipif(
+    not (os.getenv("VOYAGE_API_KEY") or LOCAL_VOYAGE),
+    reason="Set VOYAGE_API_KEY, or VOYAGE_MODEL=voyage-4-nano with voyageai[local] installed",
+)
+
+
+@needs_voyage
+def test_task19_voyage_embeddings():
+    from triage.embeddings import VoyageEmbedder
+
+    embedder = VoyageEmbedder()
+    [document, query] = embedder.embed(["Your card is frozen after suspected fraud."], "document") + embedder.embed(
+        ["why is my card frozen"], "query"
+    )
+    assert len(document) == len(query) > 0
+    assert sum(a * b for a, b in zip(document, query)) > 0.3
+    assert embedder.calls == 2
+
+
+@needs_voyage
+def test_task20_vector_search_finds_the_policy(tmp_path):
+    from triage.embeddings import CachedEmbedder, VoyageEmbedder
+    from triage.search import VectorIndex
+
+    index = VectorIndex(CachedEmbedder(VoyageEmbedder(), tmp_path / "cache.json"))
+    index.add(chunk_all(load_policies()))
+    assert index.search("someone rang and told me to move my savings to a safe account", k=1)[0].chunk.policy == (
+        "fraud-refunds"
+    )
+
+
+@pytest.fixture
+def keyword_index():
+    index = KeywordIndex()
+    index.add(chunk_all(load_policies()))
+    return index
+
+
+def test_task21_policy_answer_is_cited(live_llm, keyword_index):
+    answer = answer_policy_question(
+        live_llm, keyword_index, "How long does a replacement card take to arrive?", min_score=0.1
+    )
+    assert answer.text != NOT_FOUND
+    assert any(citation.startswith("replacement-cards#") for citation in answer.citations)
+
+
+def test_task21_policy_question_outside_the_policies(live_llm, keyword_index):
+    answer = answer_policy_question(
+        live_llm, keyword_index, "What interest rate do your mortgages have?", min_score=0.0
+    )
+    assert answer.text == NOT_FOUND or answer.citations
+
+
+def test_task24_async_batch():
+    settings = Settings.from_env()
+    messages = [
+        ("b1", "Account: ACC-1001\nTwo payments of £899 to LUXEWATCH LTD that I didn't make."),
+        ("b2", "What time does the Leeds branch open on Saturdays?"),
+        ("b3", "Account: ACC-1002\nMy card was declined in a shop today."),
+    ]
+    report = asyncio.run(triage_batch(anthropic.AsyncAnthropic(), settings, messages, max_concurrency=2))
+    assert report.failed == 0
+    assert [item.result.status for item in report.items] == ["triaged"] * 3
+    assert report.items[0].result.category == "fraud"
+    assert report.max_in_flight <= 2
+    assert report.cost_usd > 0

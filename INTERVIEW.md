@@ -110,6 +110,36 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 - Why use `parser.error` rather than raising an exception?
 - How would you test the whole command without calling the API?
 
+**Task 19 (embeddings)**
+- Why embed documents and queries with different `input_type`s?
+- Why does the cache key include the model? What breaks if you switch models and keep the cache?
+- Where would you store embeddings for a million documents, and how would you update them when a policy changes?
+
+**Task 20 (chunking and vector search)**
+- Voyage vectors are already normalised to length 1. Why normalise anyway?
+- How did you pick `max_chars`? What goes wrong with chunks that are too small, and too big?
+- When would keyword search beat vector search? (Exact codes, product names, rare terms.) How would you combine them?
+
+**Task 21 (cited answers)**
+- Why check the citations in code instead of trusting the prompt?
+- Why not call the model at all when nothing is retrieved?
+- How would you evaluate whether an answer is supported by its citations, not just whether it has them?
+
+**Task 22 (retrieval eval)**
+- Why measure retrieval separately from the final answer?
+- What do recall@k and MRR each tell you that the other doesn't?
+- Sixteen cases: how confident are you in a 6-point difference? How would you build a bigger set?
+
+**Task 23 (personal details)**
+- Why does the order of the patterns matter? Give an example.
+- What will these regexes miss, and what would you use instead in production?
+- The agent's tools still return real account data. Is that a problem?
+
+**Task 24 (async batch)**
+- Why a semaphore rather than sending everything at once? What limits are you protecting?
+- `asyncio.gather` with and without `return_exceptions=True`: what's the difference here?
+- When would you use the Message Batches API instead? (Large jobs that can wait up to 24 hours, at half the price.)
+
 ## Prompt for Claude chat as the interviewer
 
 Paste this into a new Claude chat, then share your screen or paste code as you go.
