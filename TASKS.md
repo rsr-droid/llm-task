@@ -1,4 +1,6 @@
-# Tasks: Level 1 (core)
+# Tasks: Level 2
+
+Level 2 is the 15 core tasks from Level 1, plus Tasks 16 to 18 at the end. They come from Indicium's own interview reports, which say the coding is assessed in Python and SQL and is unforgiving on fundamentals.
 
 ## Background
 
@@ -235,3 +237,49 @@ File: `src/triage/evals/compare.py`. Tests: `test_task15_compare.py`. Builds on:
 
    or `No regression`.
 5. `python -m triage.evals.compare --baseline NAME --candidate NAME --runs N --limit N --threshold X` prints the comparison and exits with status 1 on a regression, otherwise 0.
+
+## Level 2: Python and SQL fundamentals
+
+### Task 16: SQL reports
+
+File: `src/triage/reports.py`. Tests: `test_task16_sql_reports.py`. Builds on: nothing; the tests save results directly.
+
+Write each function as one SQL query over the connection from `TriageRepository.connection`. `load_accounts` already copies the bank's accounts into an `accounts` table.
+
+1. `category_counts(conn)` returns `(category, count)` for results with `status = 'triaged'`, most common first, with ties ordered by category name.
+2. `escalation_rate(conn)` returns the share of triaged results with `needs_escalation = 1`, or `0.0` when there are none. Compute it in SQL.
+3. `escalations_by_plan(conn)` returns `(plan, messages, escalated)` for every plan in `accounts`, ordered by plan. Count only triaged results, and include plans with no messages as `(plan, 0, 0)`.
+4. `review_queue(conn, limit=10)` returns the IDs of results that are `needs_review` or flagged for escalation, ordered by urgency (`high`, `medium`, `low`, then none) and then message ID, at most `limit` of them.
+5. Pass values such as `limit` as query parameters (`?`), never by formatting them into the SQL string.
+
+### Task 17: Load a messy CSV export
+
+File: `src/triage/ingest.py`. Tests: `test_task17_ingest.py`. Builds on: nothing.
+
+`data/inbox.csv` is an export from the bank's old inbox. Open it and look before you write anything.
+
+1. `normalise_header(name)` turns a header like `" Message ID "` into `message_id`: strip it, lower-case it, and join the words with underscores.
+2. `normalise_account(raw)` turns `acc-1002`, `ACC 1003`, `1004` or `acc1005` into `ACC-1002` and so on. Anything that isn't exactly four digits, with an optional `ACC` prefix, becomes `None`.
+3. `parse_date(raw)` accepts any format in `DATE_FORMATS` and returns `None` for anything else.
+4. `load_inbox(path)` reads the file, which starts with a byte-order mark, and returns an `IngestResult`. A missing required column raises `ValueError("Missing column: <name>")`.
+5. Check each row in this order, and reject it with the first reason that applies. Row numbers count data rows from 1.
+   - `bad_row`: the row has too many or too few fields;
+   - `missing_id`: there's no message ID;
+   - `duplicate_id`: that message ID has already been kept;
+   - `empty_body`: the body is blank once stripped;
+   - `bad_date`: the date can't be parsed;
+   - `duplicate_content`: the same account and body as a kept message, ignoring case and extra whitespace.
+6. Kept messages have the body stripped and the account normalised, and are sorted by `received_at`, then message ID.
+7. `to_message_text(message)` returns `Account: <account_id>`, a newline and the body, or just the body when there's no account.
+
+### Task 18: Command-line options
+
+File: `src/triage/cli.py`. Tests: `test_task18_cli_options.py`. Builds on: Task 17, and Task 3 for real runs.
+
+1. `run_messages(messages, repo, llm, *, dry_run=False, limit=None)` handles `(message_id, text)` pairs. With `limit`, it handles only the first `limit` messages. It returns how many it handled.
+2. In a normal run, it triages and stores each message and logs `<message_id>: <status> <category>` at INFO level. There's no trailing space when there's no category.
+3. In a dry run, it makes no API calls and writes nothing. It logs `Would triage <message_id>` for each message, then `Dry run: <n> messages would be triaged`.
+4. `load_inbox_messages(path)` returns `(message_id, text)` for every kept row of a CSV export, using `to_message_text`. It logs a warning for every rejected row: `Rejected <message_id>: <reason>`, or `Rejected row <n>: <reason>` when the row has no ID.
+5. `main` accepts either a folder or `--inbox PATH`, plus `--limit N` and `--dry-run`. If it gets both a folder and `--inbox`, or neither, it exits with a usage error containing `give either a folder or --inbox`. `--limit` below 1 gives a usage error containing `--limit must be at least 1`.
+6. A dry run from `main` creates neither an `LLMClient` nor a database file.
+7. Keep `run(folder, repo, llm)` working; the existing tests use it.

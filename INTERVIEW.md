@@ -93,6 +93,23 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 - Is a 5-point drop real or noise? How would you decide? (Repeated runs, same cases, confidence intervals, a paired comparison.)
 - How would you make this a gate in CI?
 
+**Task 16 (SQL)**
+- Why `LEFT JOIN` from `accounts` rather than an inner join from `triage_results`? What would go missing?
+- Why does `COUNT(t.message_id)` give 0 for a plan with no messages when `COUNT(*)` gives 1?
+- What's wrong with building SQL with an f-string, even for an integer?
+- Which index would you add if `triage_results` had millions of rows?
+
+**Task 17 (messy data)**
+- What did you notice when you opened the file, before writing code?
+- Why reject rows rather than guess, and who should see the rejects?
+- How would you handle a file too big for memory? (Stream it row by row, which `csv.DictReader` already does.)
+- How would you detect a new date format appearing next month?
+
+**Task 18 (command-line options)**
+- Why should a dry run never create the API client or the database?
+- Why use `parser.error` rather than raising an exception?
+- How would you test the whole command without calling the API?
+
 ## Prompt for Claude chat as the interviewer
 
 Paste this into a new Claude chat, then share your screen or paste code as you go.

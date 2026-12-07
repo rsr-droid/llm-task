@@ -75,6 +75,8 @@ python -m triage.evals.run_evals --limit 5                             # golden 
 python -m triage.evals.run_evals --limit 5 --judge                     # with reply judging (Task 13)
 python -m triage.evals.calibration                                     # judge vs human labels (Task 14)
 python -m triage.evals.compare --runs 3 --limit 6                      # prompt v1 vs v2 (Task 15)
+python -m triage.cli --inbox data/inbox.csv --dry-run                  # check the CSV export (Tasks 17 and 18)
+python -m triage.cli --inbox data/inbox.csv --limit 3 --db triage.db   # triage the first three (Task 18)
 ```
 
 ## Formatting and linting
@@ -104,7 +106,9 @@ src/triage/
   summary_agent.py   A colleague's agent with bugs (Task 8)
   session.py         Multi-turn chat session (Task 9)
   sdk_agent.py       Claude Agent SDK version (Tasks 10 and 11)
-  cli.py             Triage a folder of messages
+  cli.py             Triage a folder of messages or a CSV export (Task 18)
+  reports.py         SQL reports over stored results (Task 16)
+  ingest.py          Loading a messy CSV export (Task 17)
   evals/             Eval runner, judge, calibration and prompt comparison (Tasks 12 to 15)
 data/
   messages/          Customer messages
@@ -112,6 +116,7 @@ data/
   transactions.json  Transactions
   golden_set.jsonl   Eval cases with expected answers
   human_labels.jsonl Replies labelled pass or fail by a person
+  inbox.csv          A messy export from the old inbox (Task 17)
 tests/
   fake_anthropic.py  The fake API server
   unit/              Unit tests (test_existing_* pass from the start)
@@ -126,6 +131,7 @@ tests/
 - [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)
 - [Errors](https://platform.claude.com/docs/en/api/errors)
 - [Agent SDK, Python reference](https://code.claude.com/docs/en/agent-sdk/python)
+- [Python `sqlite3`](https://docs.python.org/3/library/sqlite3.html), [`csv`](https://docs.python.org/3/library/csv.html), [`argparse`](https://docs.python.org/3/library/argparse.html) and [`datetime`](https://docs.python.org/3/library/datetime.html)
 
 Versions pinned in `requirements.txt`: `anthropic` 2.17.0 and `claude-agent-sdk` 0.2.190.
 

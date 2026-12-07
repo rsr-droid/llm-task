@@ -28,6 +28,11 @@ class TriageRepository:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute(SCHEMA)
 
+    @property
+    def connection(self) -> sqlite3.Connection:
+        """The underlying SQLite connection, for reporting queries."""
+        return self._conn
+
     def save(self, result: TriageResult) -> None:
         self._conn.execute(
             """
