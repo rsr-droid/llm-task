@@ -67,7 +67,7 @@ def test_task13_judge_fails_a_bad_reply(live_llm):
     assert verdict.error is None and verdict.passed is False
 
 
-async def test_task10_and_11_sdk_agent(registry, escalations):
+async def test_task10_and_11_sdk_agent(registry):
     audit_log = []
     run = await run_sdk_agent(
         "Account: ACC-1002\nIs my card frozen? Check and tell me.", registry, LLMClient().settings, audit_log

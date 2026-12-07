@@ -81,6 +81,7 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 - Why use a different, possibly stronger, model as the judge?
 - Why is a pass/fail verdict plus reasons better than a 1-to-10 score?
 - What biases do LLM judges have, and how do you reduce them?
+- `score` has `ge=1, le=5`, but structured outputs don't support `minimum` and `maximum`. What does the SDK do with them, and what stops a 6 getting through? (It moves them into the field's description, and Pydantic still validates the response.)
 
 **Task 14 (calibration)**
 - Why report kappa as well as agreement? What do they mean when most labels are "pass"?

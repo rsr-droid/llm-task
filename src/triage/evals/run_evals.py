@@ -10,8 +10,10 @@ from dataclasses import dataclass
 from typing import Any
 
 from triage.evals.golden import GoldenCase
+from triage.evals.judge import judge_reply  # noqa: F401  (used in Task 13; tests patch it here)
 from triage.llm import LLMClient
 from triage.models import TriageResult
+from triage.reply import draft_reply  # noqa: F401  (used in Task 13; tests patch it here)
 
 logger = logging.getLogger(__name__)
 

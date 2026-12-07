@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from triage.evals.golden import GoldenCase
+from triage.evals.run_evals import build_report, evaluate  # noqa: F401  (used in Task 15; tests patch it here)
 from triage.llm import LLMClient
 
 

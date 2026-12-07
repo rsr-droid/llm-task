@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from triage.evals.golden import HumanLabel
+from triage.evals.judge import judge_reply  # noqa: F401  (used in Task 14; tests patch it here)
 from triage.llm import LLMClient
 
 

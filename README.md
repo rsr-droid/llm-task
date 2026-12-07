@@ -29,16 +29,18 @@ You need Python 3.10 or later.
    git clone https://github.com/rsr-droid/llm-task.git && cd llm-task
    git checkout level-1
    ```
-2. Create and activate a virtual environment:
+2. Create and activate a virtual environment (on a Mac, `python3` before activation; inside the venv, `python` works):
    ```bash
-   python -m venv .venv
+   python3 -m venv .venv
    source .venv/bin/activate
+   which python        # should end in llm-task/.venv/bin/python
    ```
-3. Install the dependencies and the project:
+3. Install the dependencies and the project. `claude-agent-sdk` bundles the Claude Code CLI, so it's a download of about 180 MB.
    ```bash
-   pip install -r requirements.txt
-   pip install -e .
+   python -m pip install -r requirements.txt
+   python -m pip install -e .
    ```
+   Use `python -m pip`, not plain `pip`: a shell alias such as `pip -> /usr/local/bin/pip3` bypasses the venv.
 4. Add your Anthropic API key:
    ```bash
    cp .env.example .env
@@ -46,8 +48,9 @@ You need Python 3.10 or later.
    Then put your key after `ANTHROPIC_API_KEY=` in `.env`. That file is git-ignored, so it can't be committed.
 5. Run the tests:
    ```bash
-   pytest
+   python -m pytest
    ```
+   `python -m pytest` always uses the venv's pytest. If you prefer plain `pytest` and `which pytest` doesn't point into `.venv`, run `rehash` (zsh) or `hash -r` (bash).
    The existing tests pass and every task's tests fail until you complete it.
 
 ## Tests
