@@ -9,6 +9,7 @@ from typing import Any
 import anthropic
 
 from triage.config import Settings
+from triage.retry import call_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -53,4 +54,25 @@ class LLMClient:
         max_tokens: int | None = None,
     ) -> Completion:
         """Send one request to the Messages API and return the text and token counts (Task 1)."""
-        raise NotImplementedError("Task 1: see TASKS.md")
+        # >>> TASK 1
+        if isinstance(messages, str):
+            messages = [{"role": "user", "content": messages}]
+        kwargs: dict[str, Any] = {
+            "model": self.settings.model,
+            "max_tokens": max_tokens or self.settings.max_tokens,
+            "messages": messages,
+        }
+        if system:
+            kwargs["system"] = system
+        response = call_with_retry(lambda: self.client.messages.create(**kwargs))
+        self.record_usage(response)
+        if response.stop_reason == "max_tokens":
+            logger.warning("Response truncated at max_tokens")
+        text = "".join(block.text for block in response.content if block.type == "text")
+        return Completion(
+            text=text,
+            stop_reason=response.stop_reason,
+            input_tokens=response.usage.input_tokens,
+            output_tokens=response.usage.output_tokens,
+        )
+        # <<< TASK 1

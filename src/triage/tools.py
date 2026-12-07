@@ -73,7 +73,15 @@ def build_registry(bank: BankData, escalations: EscalationLog) -> ToolRegistry:
         escalations.add(account_id, reason, priority)
         return {"escalated": True, "account_id": account_id, "priority": priority}
 
-    # TODO(Task 6): see TASKS.md
+    # >>> TASK 6 [delete]
+    def get_card_status(account_id: str) -> dict[str, Any]:
+        try:
+            account = bank.account(account_id)
+        except UnknownAccountError:
+            raise ToolError(f"No account with ID {account_id}") from None
+        return {"account_id": account_id, "card_last4": account["card_last4"], "card_status": account["card_status"]}
+
+    # <<< TASK 6
 
     tools = [
         Tool(
@@ -114,6 +122,16 @@ def build_registry(bank: BankData, escalations: EscalationLog) -> ToolRegistry:
             },
             func=escalate_to_human,
         ),
-        # TODO(Task 6): see TASKS.md
+        # >>> TASK 6 [delete]
+        Tool(
+            name="get_card_status",
+            description=(
+                "Get the status of a customer's card (active, frozen or lost_reported) and its last four digits. "
+                "Use it for questions about frozen, lost or replacement cards."
+            ),
+            input_schema={"type": "object", "properties": {"account_id": ACCOUNT_ID}, "required": ["account_id"]},
+            func=get_card_status,
+        ),
+        # <<< TASK 6
     ]
     return ToolRegistry(tools)
