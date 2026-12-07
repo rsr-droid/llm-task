@@ -10,6 +10,7 @@ from triage.bank import EscalationLog
 from triage.classify import triage
 from triage.llm import LLMClient
 from triage.models import TriageResult
+from triage.privacy import redact
 from triage.tools import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -27,6 +28,10 @@ def handle_message(
 ) -> HandleResult:
     """Triage the message, let the agent work on it, then apply the escalation rules in code."""
     # >>> TASK 7
+    redaction = redact(message)
+    if redaction.total:
+        logger.info(f"Redacted {redaction.total} items from {message_id}")
+    message = redaction.text
     result = triage(llm, message_id, message)
     account_id = result.account_id or "UNKNOWN"
 

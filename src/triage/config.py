@@ -15,6 +15,15 @@ DATA_DIR = ROOT_DIR / "data"
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 
 
+# USD per million tokens (input, output), from https://platform.claude.com/docs/en/about-claude/pricing
+# (checked December 2026). Haiku 5.5's price is for prompts up to 100,000 tokens. Check the page before relying on it.
+PRICES_PER_MTOK: dict[str, tuple[float, float]] = {
+    "claude-haiku-5-5": (0.10, 0.50),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
+}
+
+
 @dataclass(frozen=True)
 class Settings:
     model: str = "claude-haiku-5-5"

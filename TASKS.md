@@ -1,7 +1,8 @@
-# Tasks: Level 2
+# Tasks: Level 3
 
-Level 2 is the 15 core tasks from Level 1, plus Tasks 16 to 18 at the end. They come from Indicium's own interview reports, which say the coding is assessed in Python and SQL and is unforgiving on fundamentals.
+Level 3 is the 15 core tasks from Level 1 and the three Level 2 tasks, plus Tasks 19 to 24 at the end. Level 1 covers what Luke said the round tests. Level 2 adds Python and SQL fundamentals from Indicium's own interview reports. Level 3 adds topics that general guides to AI engineer interviews list often but nobody has reported from Indicium: embeddings and retrieval, retrieval evals, personal data, and concurrency and cost. They're extra questions, not harder ones.
 
+Anthropic doesn't offer an embedding model, and its docs point to Voyage AI, so Tasks 19 to 22 use the `voyageai` package. The unit tests don't need a Voyage key. See the README for running the live tests with a key or a local model.
 ## Background
 
 Northgate Bank (made up) receives customer messages by email and chat. This repository is the start of a service that triages each message with Claude, lets a support agent look things up with tools, escalates risky cases to a person, and measures itself with evals.
@@ -283,3 +284,92 @@ File: `src/triage/cli.py`. Tests: `test_task18_cli_options.py`. Builds on: Task 
 5. `main` accepts either a folder or `--inbox PATH`, plus `--limit N` and `--dry-run`. If it gets both a folder and `--inbox`, or neither, it exits with a usage error containing `give either a folder or --inbox`. `--limit` below 1 gives a usage error containing `--limit must be at least 1`.
 6. A dry run from `main` creates neither an `LLMClient` nor a database file.
 7. Keep `run(folder, repo, llm)` working; the existing tests use it.
+
+## Level 3: Retrieval, privacy and scale
+
+### Task 19: Embeddings with a cache
+
+File: `src/triage/embeddings.py`. Tests: `test_task19_embeddings.py`. Builds on: nothing.
+
+Read the [Voyage embeddings docs](https://docs.voyageai.com/docs/embeddings) first, especially `input_type`.
+
+1. `VoyageEmbedder.embed(texts, input_type)` calls `self.client.embed(batch, model=self.model, input_type=input_type)` and returns one vector per text, in order.
+2. Send at most `batch_size` texts per request. An empty list makes no request.
+3. Count requests in `self.calls` and add each result's `total_tokens` to `self.total_tokens`.
+4. `input_type` must be `"document"` or `"query"`; anything else raises `ValueError`.
+5. `CachedEmbedder.key(text, input_type)` is the SHA-256 hex digest of `<model>`, a newline, `<input_type>`, a newline and the text, where `<model>` is the inner embedder's `model` attribute or `""` if it has none.
+6. `CachedEmbedder.embed` sends only texts that aren't cached, in one call to the inner embedder, and sends each distinct text once even if it appears twice. It returns vectors for all the texts, in order.
+7. Count `self.hits` and `self.misses`: a text found in the cache, or repeated within the same call, is a hit; each text sent to the inner embedder is a miss.
+8. With a `cache_path`, save the cache as JSON after every call that embedded something, creating the folder if needed, and load it in `__init__`.
+
+### Task 20: Chunking and vector search
+
+File: `src/triage/search.py`. Tests: `test_task20_search.py`. Builds on: Task 19 for real embeddings; the tests use a fake embedder.
+
+`load_policies`, `chunk_all` and `KeywordIndex` (a TF-IDF baseline) already work.
+
+1. `chunk_policy(policy_id, text, max_chars=500)` splits the text into paragraphs at blank lines and collapses the whitespace inside each paragraph to single spaces.
+2. A paragraph longer than `max_chars` is split at sentence ends (`.`, `!` or `?` followed by whitespace) into pieces of at most `max_chars`. A single sentence longer than that stays whole.
+3. Then merge neighbouring pieces, joined by a blank line, as long as the result is at most `max_chars`.
+4. Chunk IDs are `<policy_id>#1`, `<policy_id>#2` and so on.
+5. `VectorIndex.add(chunks)` embeds the chunk texts with `input_type="document"` and appends them. `search(query, k, min_score)` embeds the query with `input_type="query"`.
+6. Rank by cosine similarity: normalise the vectors to unit length, then take dot products. Don't assume the embedder normalises (the test one doesn't). A zero vector must not cause a division by zero.
+7. Return at most `k` `Hit`s with a score of at least `min_score`, best first, with ties in the order the chunks were added. An empty index returns `[]`.
+
+### Task 21: Answer from the policies, with citations
+
+Files: `src/triage/policy_qa.py`, `src/triage/prompts/policy_qa_*.txt`. Tests: `test_task21_policy_qa.py`. Builds on: Tasks 1 and 2; Task 5 for the tool. Any object with a `search` method works as the index, so you can use `KeywordIndex` without Voyage.
+
+1. `answer_policy_question(llm, index, question, k=3, min_score=0.3)` searches the index with those values. With no hits, it returns `PolicyAnswer(NOT_FOUND)` without calling the API.
+2. Otherwise it renders `policy_qa_user` with `context` (each hit as `[<chunk id>]`, a newline and the chunk text, separated by blank lines) and `question`, and sends it with the `policy_qa_system` prompt.
+3. If the model replies with exactly `NOT_FOUND`, return that.
+4. Keep only citations (`[<chunk id>]`, matched by `CITATION`) to chunks that were retrieved, in order of first appearance, without repeats.
+5. If no valid citation is left, log the warning `Uncited answer replaced with not-found` and return `NOT_FOUND`. Otherwise return the model's text, the citations and the hits.
+6. `add_policy_tool(registry, index)` registers a `search_policies` tool with a required `query` and an optional `k` (1 to 5, default 3). It returns `{"results": [...]}`, each result with `id`, `policy`, `text` and `score` (rounded to 3 places). A blank query raises `ToolError`.
+
+### Task 22: Evaluate retrieval
+
+File: `src/triage/evals/retrieval.py`. Tests: `test_task22_retrieval_eval.py`. Builds on: Task 20 for the vector index; the tests use a stub index.
+
+`data/retrieval_cases.jsonl` has 16 questions, each with the policy that answers it. Cases r13 to r16 are paraphrases that share few words with the policies.
+
+1. `first_correct_rank(index, case, k)` returns the 1-based rank of the first hit from `expected_policy` in the top `k`, or `None`.
+2. `recall_at_k` is the share of cases with a correct hit in the top `k`. `mean_reciprocal_rank` is the mean of `1 / rank`, counting a miss as 0. Both raise `ValueError` for no cases.
+3. `misses` returns the IDs of cases with no correct hit in the top `k`, in case order.
+4. `format_comparison(indexes, cases, k)` prints one line per index, in the order given:
+
+   ```
+   keyword: recall@3 81.2%  MRR 0.71  misses: r13, r14, r15
+   ```
+
+   with `misses: none` when there aren't any.
+5. `python -m triage.evals.retrieval --k 3` compares the keyword index with a vector index that uses `CachedEmbedder(VoyageEmbedder(), EMBEDDING_CACHE)`, so a second run makes no Voyage calls. `--keyword-only` skips the vector index. Without `VOYAGE_API_KEY` and without a local model, it exits with a usage error that says how to fix it.
+
+### Task 23: Keep personal details away from the model
+
+Files: `src/triage/privacy.py`, `src/triage/pipeline.py`. Tests: `test_task23_privacy.py`. Builds on: Task 7.
+
+1. `redact(text)` applies each pattern in `PATTERNS`, in order, replacing every match with `[<LABEL>]`, for example `[CARD]`.
+2. It returns a `Redaction` with the new text and a count per label, including only labels that matched.
+3. Internal IDs such as `ACC-1001`, dates and amounts stay as they are.
+4. `handle_message` redacts the message before anything else, so triage and the agent only see the redacted text. When anything was redacted, it logs `Redacted <n> items from <message_id>` at INFO level.
+
+### Task 24: Triage a batch concurrently
+
+File: `src/triage/batch.py`. Tests: `test_task24_batch.py`. Builds on: Task 3 (the same request, sent with the async client). Read the [Async usage](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python#async-usage) section of the Python SDK docs.
+
+1. `estimate_cost(model, input_tokens, output_tokens)` uses `PRICES_PER_MTOK` (USD per million tokens). An unknown model raises `ValueError("No price for model <model>")`.
+2. `triage_batch(client, settings, messages, *, max_concurrency=5)` triages each `(message_id, text)` with `client.messages.parse` and `TriageOutput`, as in Task 3, using an `asyncio.Semaphore` so no more than `max_concurrency` requests are in flight. `max_concurrency` below 1 raises `ValueError`.
+3. Results come back in the same order as `messages`, whatever order the responses arrive in.
+4. An API error for one message doesn't stop the others. That item gets `error="<ExceptionType>: <message>"` and no result, and a warning is logged: `Failed <message_id>: <ExceptionType>`.
+5. Output that fails validation, or a `stop_reason` other than `end_turn`, gives a `needs_review` result, as in Task 3.
+6. Sum the input and output tokens of every response, set `cost_usd`, and record the most requests in flight at once in `max_in_flight`.
+7. `format_batch_report(report)` returns three lines:
+
+   ```
+   Triaged 5 of 6 messages (1 failed)
+   Tokens: 1200 in, 340 out
+   Estimated cost: $0.0003
+   ```
+
+8. `python -m triage.batch data/messages --concurrency 3` triages a folder and prints the report.

@@ -47,6 +47,10 @@ You need Python 3.10 or later.
    ```
    Then put your key after `ANTHROPIC_API_KEY=` in `.env`. That file is git-ignored, so it can't be committed.
 
+   For the Level 3 embedding tasks, also do one of these (the unit tests need neither):
+   - put a Voyage AI API key after `VOYAGE_API_KEY=`, or
+   - run the open-weight model locally with no key: `python -m pip install "voyageai[local]"` (this installs PyTorch, a large download) and set `VOYAGE_MODEL=voyage-4-nano`.
+
 5. Run the tests:
    ```bash
    python -m pytest
@@ -62,6 +66,7 @@ You need Python 3.10 or later.
 | `pytest tests/unit/test_task05_agent_loop.py` | One task's unit tests. |
 | `pytest -m live` | Live tests against the real Anthropic API with your key. Skipped if no key is set. |
 | `pytest -m live -k task03` | One task's live test. |
+| `pytest -m live -k "task19 or task20"` | Live Voyage tests. Skipped without a Voyage key or local model. |
 
 **How the fake API server works:** `tests/fake_anthropic.py` plugs into the real `anthropic.Anthropic` client through an HTTP mock transport. Your code uses the real SDK: real request building, real response objects, real errors and real `messages.parse`. Each test queues the responses the "API" will send. The fake also rejects requests that break the Messages API's tool-use rules, with the same 400 error the real API returns. So if you forget a `tool_result`, or put text before one, the test fails as production would.
 
@@ -77,6 +82,9 @@ python -m triage.evals.calibration                                     # judge v
 python -m triage.evals.compare --runs 3 --limit 6                      # prompt v1 vs v2 (Task 15)
 python -m triage.cli --inbox data/inbox.csv --dry-run                  # check the CSV export (Tasks 17 and 18)
 python -m triage.cli --inbox data/inbox.csv --limit 3 --db triage.db   # triage the first three (Task 18)
+python -m triage.evals.retrieval --keyword-only                        # keyword baseline (Task 22)
+python -m triage.evals.retrieval --k 3                                 # keyword vs vector, needs Voyage (Task 22)
+python -m triage.batch data/messages --concurrency 3                   # async batch with cost (Task 24)
 ```
 
 ## Formatting and linting
@@ -109,7 +117,12 @@ src/triage/
   cli.py             Triage a folder of messages or a CSV export (Task 18)
   reports.py         SQL reports over stored results (Task 16)
   ingest.py          Loading a messy CSV export (Task 17)
-  evals/             Eval runner, judge, calibration and prompt comparison (Tasks 12 to 15)
+  embeddings.py      Voyage embeddings with a cache (Task 19)
+  search.py          Chunking, keyword search and vector search (Task 20)
+  policy_qa.py       Cited answers from the policies, and a search tool (Task 21)
+  privacy.py         Removing personal details (Task 23)
+  batch.py           Async batch triage with a cost report (Task 24)
+  evals/             Eval runner, judge, calibration and prompt comparison (Tasks 12 to 15), retrieval eval (Task 22)
 data/
   messages/          Customer messages
   accounts.json      Accounts
@@ -117,8 +130,11 @@ data/
   golden_set.jsonl   Eval cases with expected answers
   human_labels.jsonl Replies labelled pass or fail by a person
   inbox.csv          A messy export from the old inbox (Task 17)
+  policies/          The bank's policies, for retrieval
+  retrieval_cases.jsonl  Questions with the policy that answers each
 tests/
-  fake_anthropic.py  The fake API server
+  fake_anthropic.py  The fake API server (sync and async clients)
+  fake_embedder.py   Fake embedder and Voyage client for the embedding tests
   unit/              Unit tests (test_existing_* pass from the start)
   live/              Tests against the real API
 ```
@@ -132,8 +148,11 @@ tests/
 - [Errors](https://platform.claude.com/docs/en/api/errors)
 - [Agent SDK, Python reference](https://code.claude.com/docs/en/agent-sdk/python)
 - [Python `sqlite3`](https://docs.python.org/3/library/sqlite3.html), [`csv`](https://docs.python.org/3/library/csv.html), [`argparse`](https://docs.python.org/3/library/argparse.html) and [`datetime`](https://docs.python.org/3/library/datetime.html)
+- [Embeddings in Anthropic's docs](https://platform.claude.com/docs/en/build-with-claude/embeddings) and [Voyage AI embeddings](https://docs.voyageai.com/docs/embeddings)
+- [Python SDK: Async usage](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python#async-usage) and Python [`asyncio`](https://docs.python.org/3/library/asyncio-task.html)
+- [Pricing](https://platform.claude.com/docs/en/about-claude/pricing)
 
-Versions pinned in `requirements.txt`: `anthropic` 2.17.0 and `claude-agent-sdk` 0.2.190.
+Versions pinned in `requirements.txt`: `anthropic` 2.17.0, `claude-agent-sdk` 0.2.190, `voyageai` 0.6.1 and `numpy` 2.5.5.
 
 ## After a session
 

@@ -1,0 +1,16 @@
+{"id": "r01", "question": "How do I unfreeze my card?", "expected_policy": "card-freezing"}
+{"id": "r02", "question": "Why was my card blocked after buying something online?", "expected_policy": "card-freezing"}
+{"id": "r03", "question": "Someone took money from my account with my card. When will I get it back?", "expected_policy": "fraud-refunds"}
+{"id": "r04", "question": "A man from the bank told me to move my savings to a safe account. Is that normal?", "expected_policy": "fraud-refunds"}
+{"id": "r05", "question": "Why was I charged \u00a315 on my student account?", "expected_policy": "overdraft-fees"}
+{"id": "r06", "question": "What interest do you charge on an arranged overdraft?", "expected_policy": "overdraft-fees"}
+{"id": "r07", "question": "How long does a new card take to arrive after I lose mine?", "expected_policy": "replacement-cards"}
+{"id": "r08", "question": "Can I use my phone to pay before the new card comes?", "expected_policy": "replacement-cards"}
+{"id": "r09", "question": "How much can I send to someone I've just added as a payee?", "expected_policy": "payment-limits"}
+{"id": "r10", "question": "Why did my transfer fail?", "expected_policy": "payment-limits"}
+{"id": "r11", "question": "I'm locked out after typing the wrong passcode. What now?", "expected_policy": "app-access"}
+{"id": "r12", "question": "I changed my phone number and can't get the login code.", "expected_policy": "app-access"}
+{"id": "r13", "question": "Is there a cap on how much I can pay out in one day?", "expected_policy": "payment-limits"}
+{"id": "r14", "question": "I can't sign in on my new mobile", "expected_policy": "app-access"}
+{"id": "r15", "question": "Somebody I don't know bought stuff with my details", "expected_policy": "fraud-refunds"}
+{"id": "r16", "question": "Do you charge me for dipping below zero?", "expected_policy": "overdraft-fees"}
