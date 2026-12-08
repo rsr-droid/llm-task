@@ -93,6 +93,12 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 - Is a 5-point drop real or noise? How would you decide? (Repeated runs, same cases, confidence intervals, a paired comparison.)
 - How would you make this a gate in CI?
 
+**Optional task (your own prompt)**
+- Why can't a unit test tell you whether a prompt is good?
+- With 12 cases, one case is about 8 points. How do you know a change helped and wasn't noise? (More runs, more cases, and checking which cases changed.)
+- Would you put examples in the prompt? What goes wrong if they come from the golden set? (The prompt learns the test, so the score stops meaning anything. Keep a separate set for checking.)
+- Which rules belong in the prompt, and which in code? (Anything that must always hold, such as escalating fraud, needs a check in code as well.)
+
 ## Prompt for Claude chat as the interviewer
 
 Paste this into a new Claude chat, then share your screen or paste code as you go.

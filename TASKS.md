@@ -235,3 +235,15 @@ File: `src/triage/evals/compare.py`. Tests: `test_task15_compare.py`. Builds on:
 
    or `No regression`.
 5. `python -m triage.evals.compare --baseline NAME --candidate NAME --runs N --limit N --threshold X` prints the comparison and exits with status 1 on a regression, otherwise 0.
+
+### Optional task: Write and test your own prompt
+
+File: `src/triage/prompts/triage_system_v3.txt` (new). Tests: none, because the evals are the test and they call the real API. Builds on: Tasks 12 and 15.
+
+A unit test can't tell you whether a prompt is good: the fake API returns whatever the test queued. The way to show a prompt works is to measure it on the golden set.
+
+1. Before you run anything, read `triage_system_v2.txt`. List what it leaves out that `TriageOutput` and the golden set need, and predict which cases it will get wrong.
+2. Without looking at `triage_system_v1.txt`, write `triage_system_v3.txt`: the role, what each category means, how to choose the urgency, when to escalate, and how to fill the other fields. It's filled in with `string.Template` and has no variables, so write `$$` for a literal dollar sign.
+3. Run it on the golden set with `python -m triage.evals.run_evals --prompt triage_system_v3`, and read every failing case. Is the prompt unclear, or is the expected answer debatable?
+4. Change one thing at a time, and compare against v1 with `python -m triage.evals.compare --baseline triage_system_v1 --candidate triage_system_v3 --runs 3 --limit 12`. On the default model, Haiku 5.5, a run costs a few pence.
+5. Stop when the comparison reports no regression. Then explain out loud, as you would to an interviewer, which change made the biggest difference and how you know it wasn't noise. With 12 cases, one case is about 8 points.
