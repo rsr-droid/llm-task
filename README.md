@@ -75,6 +75,7 @@ python -m triage.evals.run_evals --limit 5                             # golden 
 python -m triage.evals.run_evals --limit 5 --judge                     # with reply judging (Task 13)
 python -m triage.evals.calibration                                     # judge vs human labels (Task 14)
 python -m triage.evals.compare --runs 3 --limit 6                      # prompt v1 vs v2 (Task 15)
+python -m triage.evals.compare --baseline triage_system_v1 --candidate triage_system_v3 --runs 3 --limit 12   # your own prompt (optional task)
 python -m triage.cli --inbox data/inbox.csv --dry-run                  # check the CSV export (Tasks 17 and 18)
 python -m triage.cli --inbox data/inbox.csv --limit 3 --db triage.db   # triage the first three (Task 18)
 ```
