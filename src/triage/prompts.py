@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from string import Template
+
 from triage.config import PROMPTS_DIR
 
 
@@ -17,7 +18,7 @@ def render_prompt(name: str, **variables: str) -> str:
     if not path.exists():
         raise PromptError(f"Unknown prompt '{name}'")
     template = Template(path.read_text())
-    try: 
+    try:
         return template.substitute(variables).strip()
     except KeyError as error:
         raise PromptError(f"Missing variable '{error.args[0]}' for prompt '{name}'") from None
