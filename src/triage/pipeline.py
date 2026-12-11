@@ -7,11 +7,10 @@ from dataclasses import dataclass
 
 from triage.agent import AgentResult, run_agent
 from triage.bank import EscalationLog
+from triage.classify import triage
 from triage.llm import LLMClient
 from triage.models import TriageResult
 from triage.tools import ToolRegistry
-
-from triage.classify import triage
 
 logger = logging.getLogger(__name__)
 
@@ -30,7 +29,7 @@ def handle_message(
     # Req 1: triage first (Task 3). If the model couldn't find an account ID, use "UNKNOWN"
     # so escalations still have something to file against.
     result = triage(llm, message_id, message)
-    account_id = result.account_id or 'UNKNOWN'
+    account_id = result.account_id or "UNKNOWN"
 
     # Req 2: triage output was bad (invalid JSON, truncated, refusal...). We can't trust the category,
     # so DON'T run the agent. Hand it straight to a person at medium priority.
