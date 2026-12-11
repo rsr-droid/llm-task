@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import time
+import random
 from typing import Callable, TypeVar
 
 import anthropic
@@ -32,9 +34,31 @@ def call_with_retry(
 
     `sleep` and `rng` default to time.sleep and random.random; tests pass their own.
     """
-    raise NotImplementedError("Task 4: see TASKS.md")
+
+    sleep = sleep or time.sleep
+    rng = rng or random.random
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return fn()
+        except RETRYABLE_ERRORS as error:
+            if attempt == max_attempts:
+                raise
+            delay = min(max_delay, base_delay * 2 ** (attempt - 1)) * (1 + 0.1 * rng())
+            retry_after = _retry_after_seconds(error)
+            if retry_after is not None:
+               delay = min(max_delay, retry_after)
+            logger.warning(f"Retrying after {type(error).__name__} (attempt {attempt} of {max_attempts})")
+            sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def _retry_after_seconds(error: Exception) -> float | None:
     """Seconds from a Retry-After header on an API error, or None if there isn't one."""
-    raise NotImplementedError("Task 4: see TASKS.md")
+    response = getattr(error, "response", None)
+    if response is None:
+        return None
+    value = response.headers.get("retry-after")
+    try:
+        return float(value) if value is not None else None
+    except ValueError:
+        return None

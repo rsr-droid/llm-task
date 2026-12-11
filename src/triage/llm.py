@@ -9,6 +9,7 @@ from typing import Any
 import anthropic
 
 from triage.config import Settings
+from triage.retry import call_with_retry
 
 logger = logging.getLogger(__name__)
 
@@ -63,8 +64,7 @@ class LLMClient:
         }
         if system:
             kwargs["system"] = system
-        response = self.client.messages.create(**kwargs)
-
+        response = call_with_retry(lambda: self.client.messages.create(**kwargs))
         self.record_usage(response)
 
         if response.stop_reason == "max_tokens":
