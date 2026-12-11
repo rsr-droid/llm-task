@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import logging
-import time
 import random
+import time
 from typing import Callable, TypeVar
 
 import anthropic
@@ -46,7 +46,7 @@ def call_with_retry(
             delay = min(max_delay, base_delay * 2 ** (attempt - 1)) * (1 + 0.1 * rng())
             retry_after = _retry_after_seconds(error)
             if retry_after is not None:
-               delay = min(max_delay, retry_after)
+                delay = min(max_delay, retry_after)
             logger.warning(f"Retrying after {type(error).__name__} (attempt {attempt} of {max_attempts})")
             sleep(delay)
     raise AssertionError("unreachable")

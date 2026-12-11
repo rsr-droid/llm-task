@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from dataclasses import dataclass, field
 from typing import Any
-import json
 
 from triage.llm import LLMClient
-from triage.tools import ToolRegistry
 from triage.prompts import render_prompt
-
-from triage.config import Settings
+from triage.tools import ToolRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +63,7 @@ def run_agent(
             max_tokens=llm.settings.max_tokens,
             system=system,
             tools=registry.definitions(),
-            messages=history
+            messages=history,
         )
 
         # Req 2: record token usage for every response, not just the last one.
@@ -98,10 +96,10 @@ def run_agent(
             tool_calls.append(ToolCall(block.name, block.input, content, is_error))
             # One tool_result per tool_use. tool_use_id must match the block's id so the model can pair them.
             result: dict[str, Any] = {
-                    "type": "tool_result",
-                    "tool_use_id": block.id,
-                    "content": content,
-                }
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": content,
+            }
             # Req 4: tell the model the tool failed, so it doesn't treat the error text as real data.
             if is_error:
                 result["is_error"] = True
