@@ -65,7 +65,7 @@ Implement `call_with_retry(fn, *, max_attempts=4, base_delay=1.0, max_delay=20.0
 1. Call `fn()` and return its result.
 2. Retry only the errors in `RETRYABLE_ERRORS`: rate limits (429), server errors and overload (5xx, including 529), timeouts and connection errors. Any other error is raised straight away.
 3. Before retry `n` (counting from 1), wait `min(max_delay, base_delay * 2 ** (n - 1))`, multiplied by `1 + 0.1 * rng()` for jitter.
-4. If the error's response has a `retry-after` header, wait that many seconds instead, capped at `max_delay`.
+4. If the error's response has a `retry-after` header, wait that many seconds instead, capped at `max_delay`. The `_retry_after_seconds(error)` helper reads it: the header as a float, or `None` if there's no response, no header, or the value isn't a number.
 5. Before each wait, log the warning `Retrying after <ErrorClassName> (attempt <n> of <max_attempts>)`.
 6. After `max_attempts` failed attempts, raise the last error.
 7. `sleep` and `rng` default to `time.sleep` and `random.random`, looked up at call time so tests can replace them.
@@ -127,10 +127,10 @@ A colleague wrote `summarise_account`. The support team reports:
 
 ### Task 9: Keep conversation state across turns
 
-File: `src/triage/session.py`. Tests: `test_task09_session.py`. Builds on: Task 5.
+File: `src/triage/session.py`. Tests: `test_task09_session.py`. Builds on: Task 5, and Task 6 for one test (it calls `get_card_status`).
 
 1. `ChatSession.send(text)` runs the agent with the whole conversation so far, keeps the returned messages (including tool calls and tool results) and returns the reply text.
-2. After each turn, trim the history to at most `max_messages` by dropping the oldest messages. The history must always start with a user message that isn't a tool result, so a `tool_use` is never separated from its `tool_result`.
+2. After each turn, trim the history to at most `max_messages` by dropping the oldest messages. The history must always start with a user message that isn't a tool result, so a `tool_use` is never separated from its `tool_result`. Two helpers split this up: `_is_fresh_user_turn(message)` says whether a message is a user turn the customer typed rather than tool results, and `ChatSession._trim()` does the trimming.
 3. `reset()` clears the history.
 
 ## Claude Agent SDK
@@ -142,7 +142,7 @@ Luke said "Claude SDK", which could mean the Messages API client (`anthropic`) o
 File: `src/triage/sdk_agent.py`. Tests: `test_task10_sdk_agent.py`. Builds on: Task 2 (`render_prompt`).
 
 1. `sdk_tool_name(name)` returns the name Claude sees for one of our tools: `mcp__bank__<name>`.
-2. `build_sdk_tools(registry)` wraps every registry tool with the `@tool` decorator, using the same name, description and input schema. On success, a wrapped tool returns `{"content": [{"type": "text", "text": <json>}]}`. On any exception, it returns the error message as text with `"is_error": True`.
+2. `build_sdk_tools(registry)` wraps every registry tool with the `@tool` decorator, using the same name, description and input schema. On success, a wrapped tool returns `{"content": [{"type": "text", "text": <json>}]}`. On any exception, it returns the error message as text with `"is_error": True`. The `_wrap(tool)` helper wraps one registry tool; `build_sdk_tools` calls it for each.
 3. `build_options(registry, settings, audit_log=None)` returns `ClaudeAgentOptions` for a headless run:
    - one in-process MCP server named `bank` (`create_sdk_mcp_server`);
    - no built-in Claude Code tools (`tools=[]`);
@@ -192,7 +192,7 @@ File: `src/triage/evals/run_evals.py`. Tests: `test_task12_eval_runner.py`. Buil
    Failures: g02
    ```
 
-5. `python -m triage.evals.run_evals` accepts `--golden PATH`, `--limit N` (first N cases), `--prompt NAME` and `--out PATH`. It prints the report, then `Tokens: <in> in, <out> out over <calls> calls`. With `--out`, it writes the report plus every case result as JSON, creating the folder if needed.
+5. `python -m triage.evals.run_evals` accepts `--golden PATH`, `--limit N` (first N cases), `--prompt NAME` and `--out PATH`. It creates the client with `LLMClient()`, with no arguments, because the test replaces `LLMClient` in this module. It prints the report, then `Tokens: <in> in, <out> out over <calls> calls`. With `--out`, it writes the report plus every case result as JSON, creating the folder if needed.
 
 ### Task 13: An LLM judge
 
@@ -210,7 +210,7 @@ File: `src/triage/evals/calibration.py`. Tests: `test_task14_calibration.py`. Bu
 
 1. `agreement(a, b)` is the share of positions where the two label lists match.
 2. `cohens_kappa(a, b)` is Cohen's kappa for two raters giving pass or fail labels. If the expected agreement is exactly 1, return `1.0`.
-3. Lists of different lengths, or empty lists, raise `ValueError`.
+3. Lists of different lengths, or empty lists, raise `ValueError`. Put this check in the `_check_pair(a, b)` helper and call it at the start of `agreement` and `cohens_kappa`.
 4. `calibrate(llm, labels)` judges every labelled reply and returns a `CalibrationReport`. Judge errors are left out of `n`, agreement and kappa, and listed in `errors`. The IDs where the judge and the human disagree go in `disagreements`.
 5. `python -m triage.evals.calibration` prints three lines in this format (the numbers are an example):
 
@@ -224,7 +224,7 @@ File: `src/triage/evals/calibration.py`. Tests: `test_task14_calibration.py`. Bu
 
 File: `src/triage/evals/compare.py`. Tests: `test_task15_compare.py`. Builds on: Task 12.
 
-1. `run_prompt(llm, cases, prompt_name, runs)` returns the pass rate of `prompt_name` on the same cases for each of `runs` runs. If `runs` is less than 1, raise `ValueError`.
+1. `run_prompt(llm, cases, prompt_name, runs)` returns the pass rate of `prompt_name` on the same cases for each of `runs` runs. If `runs` is less than 1, raise `ValueError`. For each run, call `evaluate(llm, cases, prompt_name)` with positional arguments, then `build_report`; the test checks those calls.
 2. `summarise(rates)` returns the mean, lowest and highest rate. An empty list raises `ValueError`.
 3. `is_regression(baseline, candidate, threshold=0.05)` is true when the candidate's mean is more than `threshold` below the baseline's.
 4. `format_comparison(name_a, rates_a, name_b, rates_b, threshold)` returns one line per prompt, then a verdict:
@@ -274,13 +274,13 @@ File: `src/triage/ingest.py`. Tests: `test_task17_ingest.py`. Builds on: nothing
 2. `normalise_account(raw)` turns `acc-1002`, `ACC 1003`, `1004` or `acc1005` into `ACC-1002` and so on. Anything that isn't exactly four digits, with an optional `ACC` prefix, becomes `None`.
 3. `parse_date(raw)` accepts any format in `DATE_FORMATS` and returns `None` for anything else.
 4. `load_inbox(path)` reads the file, which starts with a byte-order mark, and returns an `IngestResult`. A missing required column raises `ValueError("Missing column: <name>")`.
-5. Check each row in this order, and reject it with the first reason that applies. Row numbers count data rows from 1.
+5. Check each row in this order, and reject it with the first reason that applies. Row numbers count data rows from 1, as CSV records rather than lines in the file (a quoted body can span two lines).
    - `bad_row`: the row has too many or too few fields;
    - `missing_id`: there's no message ID;
    - `duplicate_id`: that message ID has already been kept;
    - `empty_body`: the body is blank once stripped;
    - `bad_date`: the date can't be parsed;
-   - `duplicate_content`: the same account and body as a kept message, ignoring case and extra whitespace.
+   - `duplicate_content`: the same normalised account and body as a kept message, ignoring case and extra whitespace.
 6. Kept messages have the body stripped and the account normalised, and are sorted by `received_at`, then message ID.
 7. `to_message_text(message)` returns `Account: <account_id>`, a newline and the body, or just the body when there's no account.
 
