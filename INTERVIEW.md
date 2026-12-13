@@ -120,6 +120,7 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 - Why embed documents and queries with different `input_type`s?
 - Why does the cache key include the model? What breaks if you switch models and keep the cache?
 - Where would you store embeddings for a million documents, and how would you update them when a policy changes?
+- How would this change if you switched from Voyage to another provider, or a local model? (Only the wrapper changes. Providers differ in how they treat queries and documents: a flag, a text prefix, or no difference at all. Also check vector size, batch limits and whether vectors come back normalised. Vectors from different models can't share an index.)
 
 **Task 20 (chunking and vector search)**
 - Voyage vectors are already normalised to length 1. Why normalise anyway?
