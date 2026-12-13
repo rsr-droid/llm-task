@@ -36,8 +36,29 @@ def load_policies(folder: Path = POLICIES_DIR) -> dict[str, str]:
 
 def chunk_policy(policy_id: str, text: str, max_chars: int = 500) -> list[Chunk]:
     """Split a policy into chunks of whole paragraphs, each at most max_chars where possible."""
-    raise NotImplementedError("Task 20: see TASKS.md")
-
+    paragraphs = [" ".join(p.split()) for p in re.split(r"\n\s*\n", text) if p.strip()]
+    pieces: list[str] = []
+    for paragraph in paragraphs:
+        if len(paragraph) <= max_chars:
+            pieces.append(paragraph)
+            continue
+        current = ""
+        for sentence in re.split(r"(?<=[.!?])\s+", paragraph):
+            if current and len(current) + 1 + len(sentence) > max_chars:
+                pieces.append(current)
+                current = sentence
+            else:
+                current = f"{current} {sentence}".strip()
+        if current:
+            pieces.append(current)
+    merged: list[str] = []
+    for piece in pieces:
+        if merged and len(merged[-1]) + 2 + len(piece) <= max_chars:
+            merged[-1] = f"{merged[-1]}\n\n{piece}"
+        else:
+            merged.append(piece)
+    return [Chunk(id=f"{policy_id}#{n}", policy=policy_id, text=chunk) for n, chunk in enumerate(merged, start=1)]
+    # <<< TASK 20
 
 def chunk_all(policies: dict[str, str], max_chars: int = 500) -> list[Chunk]:
     return [chunk for policy_id, text in policies.items() for chunk in chunk_policy(policy_id, text, max_chars)]
@@ -53,16 +74,27 @@ class VectorIndex:
 
     def add(self, chunks: list[Chunk]) -> None:
         """Embed the chunks as documents and add them to the index."""
-        raise NotImplementedError("Task 20: see TASKS.md")
+        if not chunks:
+            return 
+        vectors = _normalise(np.array(self.embedder.embed([c.text for c in chunks], "document"), dtype=float))
+        self._matrix = vectors if not self.chunks else np.vstack([self._matrix, vectors])
+        self.chunks.extend(chunks)
 
     def search(self, query: str, k: int = 3, min_score: float = 0.0) -> list[Hit]:
         """The k best chunks with cosine similarity of at least min_score, best first; ties keep index order."""
-        raise NotImplementedError("Task 20: see TASKS.md")
+        if not self.chunks or k < 1:
+            return []
+        query_vector = _normalise(np.array(self.embedder.embed([query], "query"), dtype=float))[0]
+        scores = self._matrix @ query_vector
+        order = np.argsort(-scores, kind="stable")
+        hits = [Hit(self.chunks[i], float(scores[i])) for i in order if scores[i] >= min_score]
+        return hits[:k]
 
 
 def _normalise(matrix: np.ndarray) -> np.ndarray:
-    raise NotImplementedError("Task 20: see TASKS.md")
-
+    norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+    norms[norms == 0] = 1.0
+    return matrix / norms
 
 class KeywordIndex:
     """A TF-IDF keyword baseline with the same interface as VectorIndex (already working)."""
