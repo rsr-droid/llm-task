@@ -256,7 +256,7 @@ A unit test can't tell you whether a prompt is good: the fake API returns whatev
 
 File: `src/triage/reports.py`. Tests: `test_task16_sql_reports.py`. Builds on: nothing; the tests save results directly.
 
-Write each function as one SQL query over the connection from `TriageRepository.connection`. `load_accounts` already copies the bank's accounts into an `accounts` table.
+Write each function as one SQL query over the connection from `TriageRepository.connection`. `load_accounts` already copies the bank's accounts into an `accounts` table. The tables are defined in the starter code: `triage_results` by `SCHEMA` in `src/triage/repository.py`, and `accounts` by `ACCOUNTS_SCHEMA` in `reports.py`. `category`, `urgency` and `account_id` can be NULL, for example on a `needs_review` result.
 
 1. `category_counts(conn)` returns `(category, count)` for results with `status = 'triaged'`, most common first, with ties ordered by category name.
 2. `escalation_rate(conn)` returns the share of triaged results with `needs_escalation = 1`, or `0.0` when there are none. Compute it in SQL.
