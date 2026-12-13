@@ -303,7 +303,7 @@ File: `src/triage/cli.py`. Tests: `test_task18_cli_options.py`. Builds on: Task 
 
 File: `src/triage/embeddings.py`. Tests: `test_task19_embeddings.py`. Builds on: nothing.
 
-Read the [Voyage embeddings docs](https://docs.voyageai.com/docs/embeddings) first, especially `input_type`.
+Read the [Voyage embeddings docs](https://docs.voyageai.com/docs/embeddings) first, especially `input_type`. Only `VoyageEmbedder` is specific to Voyage. Everything else in Level 3 works through the `Embedder` protocol (texts in, one vector per text out), so changing provider means writing one new wrapper.
 
 1. `VoyageEmbedder.embed(texts, input_type)` calls `self.client.embed(batch, model=self.model, input_type=input_type)` and returns one vector per text, in order.
 2. Send at most `batch_size` texts per request. An empty list makes no request.
