@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+import csv
+
+import re
 
 REQUIRED_COLUMNS = ("message_id", "account", "received_at", "body")
 DATE_FORMATS = ("%Y-%m-%d %H:%M", "%d/%m/%Y %H:%M", "%d %b %Y")
@@ -33,24 +36,73 @@ class IngestResult:
 
 def normalise_header(name: str) -> str:
     """' Message ID ' -> 'message_id'."""
-    raise NotImplementedError("Task 17: see TASKS.md")
+    return "_".join(name.strip().lower().split())
 
 
 def normalise_account(raw: str) -> str | None:
     """'acc-1002', 'ACC 1003', '1004' -> 'ACC-1002' and so on. Anything without exactly four digits -> None."""
-    raise NotImplementedError("Task 17: see TASKS.md")
+    match = re.fullmatch(r"(?:acc)?[\s-]*(\d{4})", raw.strip(), flags=re.IGNORECASE)
+    return f"ACC-{match.group(1)}" if match else None
 
 
 def parse_date(raw: str) -> datetime | None:
     """Parse any of DATE_FORMATS, or return None."""
-    raise NotImplementedError("Task 17: see TASKS.md")
+    for fmt in DATE_FORMATS:
+        try:
+            return datetime.strptime(raw.strip(), fmt)
+        except ValueError:
+            continue
+    return None
 
 
 def load_inbox(path: Path) -> IngestResult:
     """Read the export, clean every row, and sort out what to keep and what to reject."""
-    raise NotImplementedError("Task 17: see TASKS.md")
+    # >>> TASK 17
+    result = IngestResult()
+    seen_ids: set[str] = set()
+    seen_content: set[tuple[str | None, str]] = set()
+    with open(path, newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        reader.fieldnames = [normalise_header(name) for name in reader.fieldnames or []]
+        for column in REQUIRED_COLUMNS:
+            if column not in reader.fieldnames:
+                raise ValueError(f"Missing column: {column}")
+        for row_number, row in enumerate(reader, start=1):
+            message_id = (row.get("message_id") or "").strip()
+
+            def reject(reason: str) -> None:
+                result.rejected.append(Rejected(row_number, message_id, reason))
+
+            if None in row or any(value is None for value in row.values()):
+                reject("bad_row")
+                continue
+            if not message_id:
+                reject("missing_id")
+                continue
+            if message_id in seen_ids:
+                reject("duplicate_id")
+                continue
+            body = row["body"].strip()
+            if not body:
+                reject("empty_body")
+                continue
+            received_at = parse_date(row["received_at"])
+            if received_at is None:
+                reject("bad_date")
+                continue
+            account_id = normalise_account(row["account"])
+            content_key = (account_id, " ".join(body.lower().split()))
+            if content_key in seen_content:
+                reject("duplicate_content")
+                continue
+            seen_ids.add(message_id)
+            seen_content.add(content_key)
+            result.messages.append(InboxMessage(message_id, account_id, received_at, body))
+    result.messages.sort(key=lambda message: (message.received_at, message.message_id))
+    return result
+    
 
 
 def to_message_text(message: InboxMessage) -> str:
     """The text the triage step expects: an 'Account:' line when there's an account, then the body."""
-    raise NotImplementedError("Task 17: see TASKS.md")
+    return f"Account: {message.account_id}\n{message.body}" if message.account_id else message.body
