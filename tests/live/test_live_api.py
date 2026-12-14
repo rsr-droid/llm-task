@@ -6,23 +6,20 @@ They use the model in TRIAGE_MODEL (default claude-haiku-5-5) and small token li
 a few pence. Model output varies, so these check behaviour that should hold on every run, not exact wording.
 """
 
-import asyncio
 import importlib.util
 import os
 
-import anthropic
 import pytest
 
 from triage.agent import run_agent
-from triage.batch import triage_batch
 from triage.classify import triage
-from triage.config import Settings
+from triage.evals.grounding import check_grounding
 from triage.evals.judge import judge_reply
 from triage.llm import LLMClient
-from triage.policy_qa import NOT_FOUND, answer_policy_question
+from triage.policy_qa import NOT_FOUND, PolicyAnswer, answer_policy_question
 from triage.reply import draft_reply
 from triage.sdk_agent import run_sdk_agent, sdk_tool_name
-from triage.search import KeywordIndex, chunk_all, load_policies
+from triage.search import Chunk, Hit, KeywordIndex, chunk_all, load_policies
 
 pytestmark = pytest.mark.live
 
@@ -143,16 +140,40 @@ def test_task21_policy_question_outside_the_policies(live_llm, keyword_index):
     assert answer.text == NOT_FOUND or answer.citations
 
 
-def test_task24_async_batch():
-    settings = Settings.from_env()
-    messages = [
-        ("b1", "Account: ACC-1001\nTwo payments of £899 to LUXEWATCH LTD that I didn't make."),
-        ("b2", "What time does the Leeds branch open on Saturdays?"),
-        ("b3", "Account: ACC-1002\nMy card was declined in a shop today."),
-    ]
-    report = asyncio.run(triage_batch(anthropic.AsyncAnthropic(), settings, messages, max_concurrency=2))
-    assert report.failed == 0
-    assert [item.result.status for item in report.items] == ["triaged"] * 3
-    assert report.items[0].result.category == "fraud"
-    assert report.max_in_flight <= 2
-    assert report.cost_usd > 0
+@needs_voyage
+def test_task23_hybrid_search_finds_the_policy(tmp_path, keyword_index):
+    from triage.embeddings import CachedEmbedder, VoyageEmbedder
+    from triage.hybrid import HybridIndex
+    from triage.search import VectorIndex
+
+    vector = VectorIndex(CachedEmbedder(VoyageEmbedder(), tmp_path / "cache.json"))
+    vector.add(chunk_all(load_policies()))
+    hits = HybridIndex(keyword_index, vector).search("I can't sign in on my new mobile", k=3)
+    assert any(hit.chunk.policy == "app-access" for hit in hits)
+
+
+UNFREEZE = Hit(
+    Chunk(
+        "card-freezing#2", "card-freezing", "A customer can unfreeze their card in the app under Card, then Unfreeze."
+    ),
+    0.7,
+)
+
+
+def test_task24_judge_accepts_a_supported_answer(live_llm):
+    answer = PolicyAnswer(
+        "Unfreeze it in the app under Card, then Unfreeze [card-freezing#2].", ["card-freezing#2"], [UNFREEZE]
+    )
+    verdict = check_grounding(live_llm, "How do I unfreeze my card?", answer)
+    assert (verdict.error, verdict.supported) == (None, True)
+
+
+def test_task24_judge_catches_a_claim_the_extract_doesnt_support(live_llm):
+    answer = PolicyAnswer(
+        "Visit any branch with photo ID and we'll unfreeze it within 2 hours [card-freezing#2].",
+        ["card-freezing#2"],
+        [UNFREEZE],
+    )
+    verdict = check_grounding(live_llm, "How do I unfreeze my card?", answer)
+    assert (verdict.error, verdict.supported) == (None, False)
+    assert verdict.unsupported
