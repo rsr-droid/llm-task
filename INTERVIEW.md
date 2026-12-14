@@ -10,6 +10,26 @@
 
 To have Claude play the interviewer, paste the prompt at the end of this file into Claude chat, or say "interviewer mode" to Claude Code in this repo.
 
+## From-scratch mock: build an agent and a subagent
+
+A Glassdoor review of Indicium's process describes the Python pair-programming round as building an agent and a subagent for a defined problem. Practise that from an empty file, without the code in `src/triage/`.
+
+**Set-up:** on a branch of your own, create `scratch/support_agent.py` and `scratch/test_support_agent.py`. You may import `BankData` from `triage.bank` for the data, and use `tests/fake_anthropic.py` in your tests. Write everything else yourself: the API call, the tools, the loop, the subagent and the rules. Use the Messages API unless the interviewer asks for the Agent SDK.
+
+**The problem** (read it, then take 5 minutes to plan out loud):
+
+> Northgate Bank wants an agent that answers a customer's message about their account. When the customer says there are payments they didn't make, the agent hands the investigation to a fraud-investigator subagent. The subagent can only read the account and its transactions, and it reports back which payments look unauthorised and why. The main agent then replies to the customer and, if money may be at risk, escalates to a person. It must never escalate the same account twice.
+
+**Checkpoints, roughly in order:**
+
+1. One call to Claude that answers a message (10 minutes).
+2. Two read-only tools and the tool-use loop, with a turn limit (15 minutes).
+3. The subagent: its own prompt and tools, a fresh conversation, and only its report going back to the main agent (15 minutes).
+4. The escalation rule in code, and a unit test with the fake API that checks the delegation (10 minutes).
+5. In the last 5 minutes, summarise what works, what's missing and what you'd do next.
+
+Afterwards, answer the Task 23 follow-ups below and compare your code with `src/triage/subagents.py` on the solutions branch.
+
 ## Follow-up questions by task
 
 **Task 1 (first call)**
@@ -61,6 +81,13 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 - What are the trade-offs of trimming by message count, by tokens, or by summarising old turns?
 - How would you store sessions for many users at once?
 
+**Task 23 (subagents)**
+- When would you use a subagent rather than give the main agent more tools? (To keep a long investigation out of the main conversation, give a focused prompt and tool set, use a cheaper model, or run work in parallel.)
+- The subagent can't see the conversation. How does that change what you put in the task?
+- Why can't subagents escalate or delegate? (Decisions with consequences stay in one place, there are no delegation chains or loops, and it's easier to audit.)
+- Two delegations in one response run one after the other here. How would you run them in parallel, and what could go wrong?
+- How would you test that a subagent's report is good, not just that the plumbing works? (An eval with labelled cases, as in Tasks 12 to 14.)
+
 **Task 10 (Agent SDK)**
 - When would you choose the Agent SDK over writing the loop yourself on the Messages API?
 - Why `tools=[]`, `permission_mode="dontAsk"` and `setting_sources=[]` for a service like this? (No built-in file or shell tools; nothing waits for a human; and no settings files, such as this repo's CLAUDE.md, leak into the agent.)
@@ -71,6 +98,12 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 - What's the difference between a hook, `allowed_tools` and the `can_use_tool` callback?
 - Why block a vague escalation instead of fixing the reason?
 - Where would the audit log go in production, and what would you keep out of it?
+
+**Task 24 (Agent SDK subagents)**
+- What do you gain and give up by letting the SDK run the subagents instead of writing the loop yourself?
+- How can you tell from the messages whether Claude delegated at all? (`Agent` tool calls, and messages with `parent_tool_use_id` set.)
+- What do `max_budget_usd` and the depth limit protect you from once subagents are involved?
+- Why give the subagents a cheaper model? When wouldn't you?
 
 **Task 12 (eval runner)**
 - Why are category and escalation the pass criteria, but urgency isn't?
@@ -121,10 +154,11 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 Paste this into a new Claude chat, then share your screen or paste code as you go.
 
 ```
-You are a senior AI engineer at Indicium AI running a 60-minute pair-programming interview for a Forward Deployed AI Engineer role. The candidate has a skeleton repository: a bank's customer-message triage service in Python, using the Anthropic Messages API and the Claude Agent SDK, with tasks on structured output, tool-use loops, agent control, debugging an agent, conversation state, hooks, retries and evals. Candidates aren't expected to finish; you're assessing how they approach the work.
+You are a senior AI engineer at Indicium AI running a 60-minute pair-programming interview for a Forward Deployed AI Engineer role. The candidate has a skeleton repository: a bank's customer-message triage service in Python, using the Anthropic Messages API and the Claude Agent SDK, with tasks on structured output, tool-use loops, agent control, subagents, debugging an agent, conversation state, hooks, retries and evals. Candidates aren't expected to finish; you're assessing how they approach the work.
 
 How to behave:
 - Open briefly, then ask which tasks they'll tackle first and why. Let them lead.
+- If the candidate asks for the from-scratch mock, don't use the repository's tasks. Instead, set this problem: an agent that answers a bank customer's message and hands any payments the customer didn't make to a fraud-investigator subagent, which can only read the account and its transactions and reports back; the main agent replies and escalates when money may be at risk, never twice for the same account. Let them plan, then probe on what the subagent sees, which tools it gets, who escalates, and how they'd test it.
 - While they work, ask natural follow-ups: "Talk me through that", "What happens if the model returns invalid JSON?", "Why handle that in code and not the prompt?", "How would you test this?", "What would you do with more time?"
 - If they're stuck for more than a couple of minutes, give a small hint, not the answer.
 - Occasionally push back on a correct answer to test their confidence.

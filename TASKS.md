@@ -8,7 +8,7 @@ Northgate Bank (made up) receives customer messages by email and chat. This repo
 
 Some of the code already works: the data models, the SQLite repository, the bank data, the tool registry, the command-line runner and the fake API server used by the tests. The tasks below add the parts that use Claude.
 
-There are more tasks than fit in an hour, as in the real interview. Before you start, pick an order and say why. Each task says what it builds on: Tasks 1 and 8 need nothing else, and Task 2's `render_prompt` is used almost everywhere. Each task names the files to change and the test file that checks it. Run one task's tests with, for example, `pytest tests/unit/test_task05_agent_loop.py`.
+There are more tasks than fit in an hour, as in the real interview. Before you start, pick an order and say why. Tasks 23 and 24, on subagents, were added after the other levels' tasks, so their numbers are out of order; they sit with the other agent tasks below. Each task says what it builds on: Tasks 1 and 8 need nothing else, and Task 2's `render_prompt` is used almost everywhere. Each task names the files to change and the test file that checks it. Run one task's tests with, for example, `pytest tests/unit/test_task05_agent_loop.py`.
 
 For every task:
 
@@ -133,6 +133,19 @@ File: `src/triage/session.py`. Tests: `test_task09_session.py`. Builds on: Task 
 2. After each turn, trim the history to at most `max_messages` by dropping the oldest messages. The history must always start with a user message that isn't a tool result, so a `tool_use` is never separated from its `tool_result`. Two helpers split this up: `_is_fresh_user_turn(message)` says whether a message is a user turn the customer typed rather than tool results, and `ChatSession._trim()` does the trimming.
 3. `reset()` clears the history.
 
+### Task 23: Delegate to subagents
+
+File: `src/triage/subagents.py`. Tests: `test_task23_subagents.py`. Builds on: Task 5, and Task 6 for the card specialist.
+
+A subagent is a second agent loop that the main agent starts for a focused job. It has its own system prompt, fewer tools and a fresh conversation, and it returns only its final report, so its tool calls never fill up the main agent's context. `SubagentSpec` describes one, and `SUBAGENTS` defines two: a fraud investigator and a card specialist. Their prompts, and the main agent's `orchestrator_system` prompt, are in `prompts/`.
+
+1. `subagent_registry(registry, spec)` returns a `ToolRegistry` with only the spec's tools, in the spec's order. A spec that includes `escalate_to_human` or `delegate` raises `ValueError`, because only the main agent may escalate or delegate. An unknown tool raises the registry's `ToolError`.
+2. `run_subagent(llm, registry, spec, task)` runs the Task 5 loop with that registry, the task as the only message, `system=render_prompt(spec.prompt_name)` and `max_turns=spec.max_turns`.
+3. `build_delegate_tool(llm, registry, specs, runs)` returns a `Tool` named `delegate` with two required string inputs: `agent`, an `enum` of the spec names in order, and `task`. Its description includes each subagent's name and description.
+4. When Claude calls it, `delegate` runs the subagent and returns `{"agent": <name>, "report": <the subagent's final text>}`. It appends a `SubagentRun` to `runs`, including the tokens the subagent used: the change in `llm.usage` during its run.
+5. An unknown agent raises `ToolError("Unknown subagent: <agent>")` and a blank task raises `ToolError("task must not be empty")`, both without running anything. A subagent that stops with `max_turns` raises `ToolError("<agent> did not finish within <max_turns> turns")` after its run is recorded. Task 5's loop sends these back to Claude as error results.
+6. `run_orchestrator(llm, registry, user_message, specs=None, max_turns=8)` runs the main agent with every registry tool plus `delegate` (last), the `orchestrator_system` prompt, and `SUBAGENTS` when `specs` is `None`. It returns an `OrchestratorResult` with the main agent's text, stop reason and `AgentResult`, and the subagent runs.
+
 ## Claude Agent SDK
 
 Luke said "Claude SDK", which could mean the Messages API client (`anthropic`) or the Claude Agent SDK (`claude-agent-sdk`), so both are covered.
@@ -166,6 +179,25 @@ File: `src/triage/sdk_agent.py`. Tests: `test_task11_hooks.py`. Builds on: Task 
 1. `require_escalation_reason` is a PreToolUse hook. If the escalation's `reason` is shorter than 10 characters once stripped, it denies the call with the reason `Escalations need a specific reason of at least 10 characters.` Otherwise it returns `{}`.
 2. `make_audit_hook(audit_log)` returns a PostToolUse hook that appends `{"tool": <tool_name>, "input": <tool_input>}` to `audit_log` and returns `{}`.
 3. `build_hooks(audit_log)` applies `require_escalation_reason` only to `mcp__bank__escalate_to_human`, and the audit hook to every tool.
+
+### Task 24: Subagents on the Agent SDK
+
+File: `src/triage/sdk_subagents.py`. Tests: `test_task24_sdk_subagents.py`. Builds on: Tasks 10 and 11. It uses `SUBAGENTS` from Task 23's file, which is already written, so you don't need Task 23's code. Read [Subagents in the SDK](https://code.claude.com/docs/en/agent-sdk/subagents) first.
+
+The Agent SDK has subagents built in: you define them with `AgentDefinition`, and the main agent starts them with its `Agent` tool.
+
+1. `build_agent_definitions(specs=None)` returns one `AgentDefinition` per spec (`SUBAGENTS` by default), keyed by the spec's name, in order. Each has the spec's `description`, `prompt=render_prompt(spec.prompt_name)`, `tools` as the SDK names of the spec's tools (`sdk_tool_name`), `model="haiku"` and `maxTurns=spec.max_turns`.
+2. `make_subagent_stop_hook(subagent_log)` returns a SubagentStop hook that appends `{"agent": <agent_type>, "report": <last_assistant_message>}` from its input to `subagent_log`, and returns `{}`.
+3. `build_orchestrator_options(registry, settings, audit_log=None, subagent_log=None)` starts from Task 10's `build_options` and changes five things. Everything else stays as Task 10 set it.
+   - `system_prompt` is `render_prompt("orchestrator_system")`.
+   - `tools` is `["Agent"]`, the only built-in tool, and `"Agent"` is added to the end of `allowed_tools`.
+   - `agents` is `build_agent_definitions()`.
+   - `env` includes `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH="1"`, so subagents can't start subagents of their own.
+   - `hooks` keeps Task 11's hooks and adds a `SubagentStop` entry with the hook from requirement 2.
+4. `summarise_orchestrator_run(messages)` returns Task 10's summary fields plus two lists:
+   - `delegations`: the `subagent_type` input of every `ToolUseBlock` the main agent sent to the `Agent` tool, in order. Older SDK versions call the tool `Task`, so accept both names.
+   - `subagent_tool_calls`: the name of every `ToolUseBlock` in an `AssistantMessage` whose `parent_tool_use_id` is set, which means it ran inside a subagent.
+5. `run_sdk_orchestrator(prompt, registry, settings, audit_log=None, subagent_log=None)` runs `query` with those options and returns the summary.
 
 ## Evals
 

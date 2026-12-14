@@ -8,9 +8,9 @@ Each level is a branch. Every level starts from the same codebase and has the sa
 
 | Branch | Tasks | Evidence |
 |---|---|---|
-| `level-1` | The core: 15 tasks covering Luke's brief | Luke's description of the round |
+| `level-1` | The core: 17 tasks covering Luke's brief, including subagents | Luke's description of the round, and a Glassdoor review saying the round is building an agent and a subagent |
 | `level-2` | Level 1, plus SQL, messy data and command-line options | Indicium's own interview reports (Python and SQL) |
-| `level-3` | Level 2, plus embeddings, retrieval, hybrid search and checking answers against their sources (RAG) | General AI-engineer interview guides |
+| `level-3` | Level 2, plus embeddings, vector search, cited answers and retrieval evals (RAG) | General AI-engineer interview guides |
 
 Each level has a matching `-solutions` branch. Try a task before you look.
 
@@ -107,6 +107,8 @@ src/triage/
   summary_agent.py   A colleague's agent with bugs (Task 8)
   session.py         Multi-turn chat session (Task 9)
   sdk_agent.py       Claude Agent SDK version (Tasks 10 and 11)
+  subagents.py       An orchestrator that delegates to subagents (Task 23)
+  sdk_subagents.py   Subagents on the Agent SDK (Task 24)
   cli.py             Triage a folder of messages or a CSV export (Task 18)
   reports.py         SQL reports over stored results (Task 16)
   ingest.py          Loading a messy CSV export (Task 17)
