@@ -2,25 +2,25 @@ import os
 
 import pytest
 
-from tests.fake_anthropic import FakeAnthropic
+from tests.fake_sdk import FakeRun
 from triage.bank import BankData, EscalationLog
 from triage.config import Settings
-from triage.llm import LLMClient
 from triage.tools import build_registry
 
-TEST_SETTINGS = Settings(model="claude-fake", judge_model="claude-fake-judge", max_tokens=500)
+TEST_SETTINGS = Settings(model="claude-fake", judge_model="claude-fake-judge")
 
 
 @pytest.fixture
-def fake() -> FakeAnthropic:
-    """The fake API server. Queue responses with fake.queue(...); inspect fake.requests afterwards."""
-    return FakeAnthropic()
+def fake_run(monkeypatch) -> FakeRun:
+    """Replaces triage.runner.run. Queue replies with fake_run.add(...); inspect fake_run.calls afterwards."""
+    fake = FakeRun()
+    monkeypatch.setattr("triage.runner.run", fake)
+    return fake
 
 
 @pytest.fixture
-def llm(fake: FakeAnthropic) -> LLMClient:
-    """An LLMClient wired to the fake server."""
-    return LLMClient(client=fake.client(), settings=TEST_SETTINGS)
+def settings() -> Settings:
+    return TEST_SETTINGS
 
 
 @pytest.fixture

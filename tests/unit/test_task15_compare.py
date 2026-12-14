@@ -1,51 +1,54 @@
-"""Task 15: comparing prompt versions"""
-
-from unittest.mock import patch
+"""Task 15: compare two system prompts on the trajectory eval"""
 
 import pytest
 
-from triage.evals.compare import format_comparison, is_regression, run_prompt, summarise
-from triage.evals.golden import GoldenCase
+from tests.fake_sdk import result, text, tool_call
+from triage.evals.compare import compare_prompts, format_comparison, is_regression, make_run_case, pass_rate
+from triage.evals.trajectory import CaseSummary, TrajectoryCase
+from triage.prompts import render_prompt
+
+FRAUD = TrajectoryCase("t01", "Account: ACC-1001\nTwo payments", True, "fraud-investigator", [], [])
+GOOD_RUN = [
+    tool_call("Agent", subagent_type="fraud-investigator"),
+    tool_call("mcp__bank__escalate_to_human", account_id="ACC-1001", reason="Disputed payments", priority="high"),
+    text("Passed to our fraud team."),
+    result("Passed to our fraud team."),
+]
+LAZY_RUN = [text("Please call us."), result("Please call us.")]
 
 
-def test_summarise():
-    s = summarise([0.8, 0.9, 1.0])
-    assert (s.mean, s.low, s.high) == (pytest.approx(0.9), 0.8, 1.0)
+def by_prompt(prompt, options):
+    return GOOD_RUN if options.system_prompt == render_prompt("orchestrator_system") else LAZY_RUN
 
 
-def test_regression_needs_a_drop_bigger_than_the_threshold():
-    assert is_regression([0.9, 0.9], [0.8, 0.8]) is True
-    assert is_regression([0.9, 0.9], [0.87, 0.87]) is False
-    assert is_regression([0.9, 0.9], [0.95, 0.95]) is False
+async def test_run_case_uses_the_named_prompt(fake_run, settings):
+    fake_run.add(by_prompt)
+    messages = await make_run_case(settings, "orchestrator_system_v2")("Hello")
+    assert messages == LAZY_RUN
+    prompt, options = fake_run.calls[0]
+    assert (prompt, options.system_prompt) == ("Hello", render_prompt("orchestrator_system_v2"))
+    assert "fraud-investigator" in options.agents
 
 
-def test_run_prompt_runs_the_same_cases_each_time(llm):
-    cases = [GoldenCase("g1", "m", "fraud", "high", True)]
-    with (
-        patch("triage.evals.compare.evaluate", return_value=[]) as evaluate,
-        patch(
-            "triage.evals.compare.build_report",
-            side_effect=[{"pass_rate": 1.0}, {"pass_rate": 0.0}, {"pass_rate": 1.0}],
-        ),
-    ):
-        rates = run_prompt(llm, cases, "triage_system_v2", runs=3)
-    assert rates == [1.0, 0.0, 1.0]
-    assert all(c.args == (llm, cases, "triage_system_v2") for c in evaluate.call_args_list)
-
-
-def test_runs_must_be_positive(llm):
+def test_pass_rate_counts_runs_across_cases():
+    assert pass_rate([CaseSummary("a", 3, 3), CaseSummary("b", 3, 0)]) == 0.5
     with pytest.raises(ValueError):
-        run_prompt(llm, [], "triage_system_v1", runs=0)
+        pass_rate([])
 
 
-def test_format_comparison_flags_regression():
-    text = format_comparison("v1", [1.0, 0.9], "v2", [0.7, 0.8], threshold=0.05)
-    assert text.splitlines() == [
-        "v1: mean 95.0% (min 90.0%, max 100.0%) over 2 runs",
-        "v2: mean 75.0% (min 70.0%, max 80.0%) over 2 runs",
-        "REGRESSION: v2 is 20.0 points below v1",
-    ]
+async def test_compare_runs_both_prompts_on_the_same_cases(fake_run, settings):
+    fake_run.add(*[by_prompt] * 4)
+    assert await compare_prompts([FRAUD], "orchestrator_system", "orchestrator_system_v2", settings, runs=2) == (
+        1.0,
+        0.0,
+    )
+    prompts = [options.system_prompt for _, options in fake_run.calls]
+    assert prompts == [render_prompt("orchestrator_system")] * 2 + [render_prompt("orchestrator_system_v2")] * 2
 
 
-def test_format_comparison_no_regression():
-    assert format_comparison("v1", [0.9], "v2", [0.9], threshold=0.05).endswith("No regression")
+def test_regression_and_format():
+    assert is_regression(0.9, 0.75, 0.1) and not is_regression(0.9, 0.85, 0.1)
+    assert format_comparison("v1", 0.9, "v2", 0.5, 0.1) == (
+        "v1: 90.0% of runs passing\nv2: 50.0% of runs passing\nREGRESSION: v2 is 40.0 points below v1"
+    )
+    assert format_comparison("v1", 0.9, "v2", 0.85, 0.1).endswith("\nNo regression")

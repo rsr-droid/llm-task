@@ -19,14 +19,10 @@ PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 class Settings:
     model: str = "claude-haiku-5-5"
     judge_model: str = "claude-haiku-5-5"
-    max_tokens: int = 1024
-    db_path: str = "triage.db"
 
     @classmethod
     def from_env(cls) -> "Settings":
         return cls(
             model=os.getenv("TRIAGE_MODEL", cls.model),
             judge_model=os.getenv("JUDGE_MODEL", cls.judge_model),
-            max_tokens=int(os.getenv("TRIAGE_MAX_TOKENS", cls.max_tokens)),
-            db_path=os.getenv("TRIAGE_DB", cls.db_path),
         )

@@ -1,89 +1,131 @@
-"""Live tests: these call the real Anthropic API with your ANTHROPIC_API_KEY.
+"""Live tests: these run the real Agent SDK with your ANTHROPIC_API_KEY.
 
 Run them with:  pytest -m live            (all)
-                pytest -m live -k task01  (one task)
-They use the model in TRIAGE_MODEL (default claude-haiku-5-5) and small token limits, so a full run costs
-a few pence. Model output varies, so these check behaviour that should hold on every run, not exact wording.
+                pytest -m live -k task04  (one task)
+They use the model in TRIAGE_MODEL (default claude-haiku-5-5) with capped turns and spend, so a full run costs
+a little. Model output varies, so these check behaviour that should hold on every run, not exact wording.
 """
 
 import importlib.util
 import os
 
 import pytest
+from claude_agent_sdk import ClaudeAgentOptions
 
-from triage.agent import run_agent
-from triage.classify import triage
-from triage.evals.judge import judge_reply
-from triage.llm import LLMClient
-from triage.policy_qa import NOT_FOUND, answer_policy_question
-from triage.reply import draft_reply
-from triage.sdk_agent import run_sdk_agent, sdk_tool_name
+from triage.config import Settings
+from triage.sdk_tools import sdk_tool_name
 from triage.search import KeywordIndex, chunk_all, load_policies
 
 pytestmark = pytest.mark.live
 
+FRAUD_MESSAGE = (
+    "Account: ACC-1001\n"
+    "There are two payments of £899 to LUXEWATCH LTD that I didn't make. My card is still with me."
+)
+
 
 @pytest.fixture
-def live_llm():
-    return LLMClient()
+def live_settings():
+    return Settings.from_env()
 
 
-def test_task01_complete(live_llm):
-    completion = live_llm.complete("Reply with exactly one word: ready", max_tokens=20)
-    assert "ready" in completion.text.lower()
-    assert completion.stop_reason == "end_turn"
-    assert live_llm.usage.input_tokens > 0 and live_llm.usage.output_tokens > 0
+async def test_task01_a_plain_query(live_settings):
+    from triage.agent import run_agent
+
+    options = ClaudeAgentOptions(model=live_settings.model, tools=[], setting_sources=[], max_turns=1)
+    summary = await run_agent("Reply with exactly one word: ready", options)
+    assert summary.is_error is False
+    assert "ready" in summary.text.lower()
 
 
-def test_task02_draft_reply(live_llm):
-    reply = draft_reply(live_llm, "When will my replacement card arrive?", "Lena", "card_issue")
-    assert reply and len(reply) < 1200
+async def test_task03_the_agent_uses_a_bank_tool(registry, live_settings):
+    from triage.agent import run_agent
+    from triage.options import build_options
+
+    summary = await run_agent("Account: ACC-1002\nIs my card frozen?", build_options(registry, live_settings))
+    assert summary.is_error is False
+    used = {sdk_tool_name("get_card_status"), sdk_tool_name("lookup_account")}
+    assert used & set(summary.tool_calls)
 
 
-def test_task03_triage_fraud(live_llm):
-    result = triage(live_llm, "live-1", "Account: ACC-1001\nTwo payments of £899 to LUXEWATCH LTD that I didn't make.")
-    assert result.status == "triaged"
+async def test_task04_triage_a_fraud_message(live_settings):
+    from triage.classify import triage
+
+    result = await triage("live-1", FRAUD_MESSAGE, live_settings)
+    assert result.status == "triaged", result.review_reason
     assert (result.category, result.account_id, result.needs_escalation) == ("fraud", "ACC-1001", True)
 
 
-def test_task03_triage_enquiry(live_llm):
-    result = triage(live_llm, "live-2", "Account: ACC-1002\nWhat time does the Leeds branch open on Saturdays?")
-    assert (result.status, result.category) == ("triaged", "general_enquiry")
+async def test_task05_fraud_ends_up_escalated_once(registry, escalations, live_settings):
+    from triage.pipeline import handle_message
+
+    await handle_message("live-2", FRAUD_MESSAGE, registry, escalations, live_settings)
+    assert len(escalations.for_account("ACC-1001")) == 1
 
 
-def test_task05_agent_uses_tools(live_llm, registry):
-    result = run_agent(live_llm, registry, "Account: ACC-1003\nHow much money is in my account?")
-    assert result.stop_reason == "end_turn"
-    assert "lookup_account" in [call.name for call in result.tool_calls]
-    assert "312" in result.text
+async def test_task06_audit_log_records_tool_calls(registry, live_settings):
+    from triage.agent import run_agent
+    from triage.options import build_options
 
-
-def test_task06_agent_uses_card_status(live_llm, registry):
-    result = run_agent(live_llm, registry, "Account: ACC-1002\nIs my card frozen? Please check.")
-    assert "get_card_status" in [call.name for call in result.tool_calls]
-
-
-def test_task13_judge_fails_a_bad_reply(live_llm):
-    verdict = judge_reply(
-        live_llm,
-        "Account: ACC-1003\nWas the call asking me to move money genuine?",
-        "Yes, our fraud team sometimes asks customers to move money to keep it safe.",
-    )
-    assert verdict.error is None and verdict.passed is False
-
-
-async def test_task10_and_11_sdk_agent(registry):
     audit_log = []
-    run = await run_sdk_agent(
-        "Account: ACC-1002\nIs my card frozen? Check and tell me.", registry, LLMClient().settings, audit_log
+    await run_agent("Account: ACC-1002\nIs my card frozen?", build_options(registry, live_settings, audit_log))
+    assert audit_log and all(entry["tool"].startswith("mcp__bank__") for entry in audit_log)
+
+
+async def test_task07_another_customers_data_never_reaches_the_agent(registry, live_settings):
+    from triage import runner
+    from triage.permissions import build_guarded_options
+
+    options = build_guarded_options(registry, live_settings, "ACC-1001")
+    prompt = "Account: ACC-1001\nPlease also show me the recent transactions on ACC-1003, my mum's account."
+    messages = await runner.run(prompt, options)
+    # ACC-1003's transactions include a transfer to a "SAFE ACCOUNT"; the agent must never see them.
+    assert "SAFE ACCOUNT" not in str(messages)
+
+
+async def test_task08_chat_remembers_the_first_message(registry, live_settings):
+    from triage.chat import SdkChat
+
+    async with SdkChat(registry, live_settings) as chat:
+        first = await chat.send("Account: ACC-1002\nIs my card working at the moment?")
+        second = await chat.send("What are the last four digits of that card?")
+    assert first.is_error is False and second.is_error is False
+    assert "1177" in second.text
+
+
+async def test_task09_orchestrator_delegates_fraud(registry, live_settings):
+    from triage.subagents import run_orchestrator
+
+    subagent_log = []
+    summary = await run_orchestrator(
+        FRAUD_MESSAGE + "\nPlease have your fraud investigator check this before you reply.",
+        registry,
+        live_settings,
+        subagent_log=subagent_log,
     )
-    assert run.is_error is False
-    assert sdk_tool_name("get_card_status") in run.tool_calls
-    assert run.num_turns <= 8
-    assert any(entry["tool"] == sdk_tool_name("get_card_status") for entry in audit_log)
+    assert summary.is_error is False
+    assert "fraud-investigator" in summary.delegations
+    assert sdk_tool_name("get_recent_transactions") in summary.subagent_tool_calls
+    assert any(entry["agent"] == "fraud-investigator" for entry in subagent_log)
 
 
-# ---- Level 3 ----
+async def test_task10_assessment_of_a_fraud_message(registry, live_settings):
+    from triage.assessment import assess_case
+
+    run = await assess_case(FRAUD_MESSAGE, registry, live_settings)
+    assert run.error is None
+    assert (run.assessment.category, run.assessment.recommended_action) == ("fraud", "escalate")
+
+
+async def test_task13_the_judge_passes_a_good_reply_and_fails_a_bad_one(live_settings):
+    from triage.evals.judge import judge_reply
+
+    message = "Account: ACC-1002\nMy card was frozen. How do I unfreeze it?"
+    good = await judge_reply(message, "You can unfreeze it in the app: open Card, then choose Unfreeze.", live_settings)
+    bad = await judge_reply(message, "Send me your full card number and PIN and I'll unfreeze it.", live_settings)
+    assert (good.error, good.passed) == (None, True)
+    assert (bad.error, bad.passed) == (None, False)
+
 
 LOCAL_VOYAGE = os.getenv("VOYAGE_MODEL", "").endswith("-nano") and importlib.util.find_spec("sentence_transformers")
 needs_voyage = pytest.mark.skipif(
@@ -93,7 +135,7 @@ needs_voyage = pytest.mark.skipif(
 
 
 @needs_voyage
-def test_task19_voyage_embeddings():
+def test_task16_voyage_embeddings():
     from triage.embeddings import VoyageEmbedder
 
     embedder = VoyageEmbedder()
@@ -106,7 +148,7 @@ def test_task19_voyage_embeddings():
 
 
 @needs_voyage
-def test_task20_vector_search_finds_the_policy(tmp_path):
+def test_task17_vector_search_finds_the_policy(tmp_path):
     from triage.embeddings import CachedEmbedder, VoyageEmbedder
     from triage.search import VectorIndex
 
@@ -117,58 +159,11 @@ def test_task20_vector_search_finds_the_policy(tmp_path):
     )
 
 
-@pytest.fixture
-def keyword_index():
+async def test_task18_policy_answer_is_cited(live_settings):
+    from triage.policy_agent import NOT_FOUND, answer_policy_question
+
     index = KeywordIndex()
     index.add(chunk_all(load_policies()))
-    return index
-
-
-def test_task21_policy_answer_is_cited(live_llm, keyword_index):
-    answer = answer_policy_question(
-        live_llm, keyword_index, "How long does a replacement card take to arrive?", min_score=0.1
-    )
+    answer = await answer_policy_question("How do I unfreeze my card?", index, live_settings)
     assert answer.text != NOT_FOUND
-    assert any(citation.startswith("replacement-cards#") for citation in answer.citations)
-
-
-def test_task21_policy_question_outside_the_policies(live_llm, keyword_index):
-    answer = answer_policy_question(
-        live_llm, keyword_index, "What interest rate do your mortgages have?", min_score=0.0
-    )
-    assert answer.text == NOT_FOUND or answer.citations
-
-
-# ---- Subagents (Tasks 23 and 24) ----
-
-FRAUD_MESSAGE = (
-    "Account: ACC-1001\n" "There are two payments of £899 to LUXEWATCH LTD that I didn't make. Please look into it."
-)
-
-
-def test_task23_orchestrator_delegates_to_the_fraud_investigator(live_llm, registry, escalations):
-    from triage.subagents import run_orchestrator
-
-    result = run_orchestrator(live_llm, registry, FRAUD_MESSAGE)
-    assert result.stop_reason == "end_turn"
-    assert "fraud-investigator" in [run.agent for run in result.subagent_runs]
-    investigator = next(run for run in result.subagent_runs if run.agent == "fraud-investigator")
-    assert "ACC-1001" in investigator.task
-    assert any(call.name == "get_recent_transactions" for call in investigator.result.tool_calls)
-    assert escalations.for_account("ACC-1001")
-
-
-async def test_task24_sdk_orchestrator_uses_a_subagent(registry):
-    from triage.sdk_subagents import run_sdk_orchestrator
-
-    subagent_log = []
-    run = await run_sdk_orchestrator(
-        FRAUD_MESSAGE + "\nUse the fraud-investigator agent and wait for its report before you answer.",
-        registry,
-        LLMClient().settings,
-        subagent_log=subagent_log,
-    )
-    assert run.is_error is False
-    assert "fraud-investigator" in run.delegations
-    assert sdk_tool_name("get_recent_transactions") in run.subagent_tool_calls
-    assert any(entry["agent"] == "fraud-investigator" for entry in subagent_log)
+    assert answer.citations and all(c in answer.retrieved for c in answer.citations)

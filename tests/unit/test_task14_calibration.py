@@ -1,11 +1,11 @@
 """Task 14: judge calibration"""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
 from triage.evals.calibration import agreement, calibrate, cohens_kappa
-from triage.evals.golden import HumanLabel
+from triage.evals.labels import HumanLabel
 from triage.models import JudgeVerdict
 
 
@@ -36,7 +36,7 @@ def test_mismatched_or_empty_lists_raise():
         cohens_kappa([], [])
 
 
-def test_calibrate_lists_disagreements_and_excludes_errors(llm):
+async def test_calibrate_lists_disagreements_and_excludes_errors(settings):
     labels = [
         HumanLabel("h1", "m", "r", True),
         HumanLabel("h2", "m", "r", False),
@@ -49,7 +49,8 @@ def test_calibrate_lists_disagreements_and_excludes_errors(llm):
         JudgeVerdict(passed=False, score=1, reasons=""),
         JudgeVerdict(passed=False, score=0, reasons="", error="invalid_output"),
     ]
-    with patch("triage.evals.calibration.judge_reply", side_effect=verdicts):
-        report = calibrate(llm, labels)
+    with patch("triage.evals.calibration.judge_reply", AsyncMock(side_effect=verdicts)) as judge:
+        report = await calibrate(labels, settings)
+    assert judge.call_args_list[0].args == ("m", "r", settings)
     assert (report.n, report.disagreements, report.errors) == (3, ["h2"], ["h4"])
     assert report.agreement == pytest.approx(2 / 3)

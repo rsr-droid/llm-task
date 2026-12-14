@@ -22,7 +22,7 @@ class TriageOutput(BaseModel):
 
 
 class TriageResult(BaseModel):
-    """What the service stores for one customer message."""
+    """The result of triaging one customer message."""
 
     message_id: str
     status: Literal["triaged", "needs_review"]

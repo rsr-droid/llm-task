@@ -1,47 +1,32 @@
-"""Classifying and extracting fields from customer messages with structured output (Task 3)."""
+"""Triage with structured output from the Agent SDK (Task 4)."""
 
 from __future__ import annotations
 
-import logging
+from typing import Any, TypeVar
 
-from pydantic import ValidationError
+from claude_agent_sdk import ClaudeAgentOptions, ResultMessage  # noqa: F401  (for your code)
+from pydantic import BaseModel, ValidationError  # noqa: F401  (for your code)
 
-from triage.llm import LLMClient
-from triage.models import TriageOutput, TriageResult
-from triage.prompts import render_prompt
-from triage.repository import TriageRepository
+from triage import runner  # noqa: F401  (for your code)
+from triage.config import Settings
+from triage.models import TriageOutput, TriageResult  # noqa: F401  (for your code)
+from triage.prompts import render_prompt  # noqa: F401  (for your code)
 
-logger = logging.getLogger(__name__)
-
-
-def triage(llm: LLMClient, message_id: str, message: str, prompt_name: str = "triage_system_v1") -> TriageResult:
-    """Classify one message and extract its fields. Never raises on bad model output."""
-    # >>> TASK 3
-    try:
-        response = llm.client.messages.parse(
-            model=llm.settings.model,
-            max_tokens=llm.settings.max_tokens,
-            system=render_prompt(prompt_name),
-            messages=[{"role": "user", "content": message}],
-            output_format=TriageOutput,
-        )
-    except ValidationError:
-        logger.warning(f"Invalid triage output for {message_id}")
-        return TriageResult(message_id=message_id, status="needs_review", review_reason="invalid_output")
-    llm.record_usage(response)
-    output = response.parsed_output
-    if response.stop_reason != "end_turn" or output is None:
-        return TriageResult(
-            message_id=message_id, status="needs_review", review_reason=f"stop_reason={response.stop_reason}"
-        )
-    return TriageResult(message_id=message_id, status="triaged", **output.model_dump())
-    # <<< TASK 3
+T = TypeVar("T", bound=BaseModel)
 
 
-def triage_and_store(llm: LLMClient, repo: TriageRepository, message_id: str, message: str) -> TriageResult:
-    """Triage one message and save the result."""
-    # >>> TASK 3
-    result = triage(llm, message_id, message)
-    repo.save(result)
-    return result
-    # <<< TASK 3
+def read_structured(messages: list[Any], model: type[T]) -> tuple[T | None, str | None]:
+    """The validated structured output of a run, or None and the reason there isn't one."""
+    raise NotImplementedError("Task 4: see TASKS.md")
+
+
+def triage_options(settings: Settings, prompt_name: str = "triage_system_v1") -> ClaudeAgentOptions:
+    """Options for one triage call: no tools, nothing waiting for a human, and output_format from TriageOutput."""
+    raise NotImplementedError("Task 4: see TASKS.md")
+
+
+async def triage(
+    message_id: str, message: str, settings: Settings, prompt_name: str = "triage_system_v1"
+) -> TriageResult:
+    """Classify one message. Bad output never raises: it becomes a needs_review result."""
+    raise NotImplementedError("Task 4: see TASKS.md")

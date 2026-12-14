@@ -13,7 +13,6 @@ class PromptError(Exception):
 
 def render_prompt(name: str, **variables: str) -> str:
     """Load prompts/<name>.txt and fill in its $variables."""
-    # >>> TASK 2
     path = PROMPTS_DIR / f"{name}.txt"
     if not path.exists():
         raise PromptError(f"Unknown prompt '{name}'")
@@ -22,4 +21,3 @@ def render_prompt(name: str, **variables: str) -> str:
         return template.substitute(variables).strip()
     except KeyError as error:
         raise PromptError(f"Missing variable '{error.args[0]}' for prompt '{name}'") from None
-    # <<< TASK 2
