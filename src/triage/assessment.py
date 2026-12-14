@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-import dataclasses  # noqa: F401  (for your code)
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ToolUseBlock  # noqa: F401  (for your code)
+from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ToolUseBlock
 from pydantic import BaseModel
 
-from triage import runner  # noqa: F401  (for your code)
-from triage.classify import read_structured  # noqa: F401  (for your code)
+from triage import runner
+from triage.classify import read_structured
 from triage.config import Settings
-from triage.subagents import build_orchestrator_options  # noqa: F401  (for your code)
+from triage.subagents import build_orchestrator_options
 from triage.tools import ToolRegistry
 
 STRUCTURED_OUTPUT_TOOL = "StructuredOutput"
@@ -37,13 +37,30 @@ class AssessmentRun:
 
 def build_assessment_options(registry: ToolRegistry, settings: Settings) -> ClaudeAgentOptions:
     """Task 9's orchestrator options, plus an output_format built from CaseAssessment."""
-    raise NotImplementedError("Task 10: see TASKS.md")
+    # >>> TASK 10
+    options = build_orchestrator_options(registry, settings)
+    return dataclasses.replace(
+        options, output_format={"type": "json_schema", "schema": CaseAssessment.model_json_schema()}
+    )
+    # <<< TASK 10
 
 
 def read_assessment(messages: list[Any]) -> AssessmentRun:
     """The validated CaseAssessment, or why there isn't one, and every tool call except StructuredOutput."""
-    raise NotImplementedError("Task 10: see TASKS.md")
+    # >>> TASK 10
+    tool_calls = [
+        block.name
+        for message in messages
+        if isinstance(message, AssistantMessage)
+        for block in message.content
+        if isinstance(block, ToolUseBlock) and block.name != STRUCTURED_OUTPUT_TOOL
+    ]
+    assessment, error = read_structured(messages, CaseAssessment)
+    return AssessmentRun(assessment, error, tool_calls)
+    # <<< TASK 10
 
 
 async def assess_case(prompt: str, registry: ToolRegistry, settings: Settings) -> AssessmentRun:
-    raise NotImplementedError("Task 10: see TASKS.md")
+    # >>> TASK 10
+    return read_assessment(await runner.run(prompt, build_assessment_options(registry, settings)))
+    # <<< TASK 10

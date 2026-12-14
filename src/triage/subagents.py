@@ -2,24 +2,18 @@
 
 from __future__ import annotations
 
-import dataclasses  # noqa: F401  (for your code)
+import dataclasses
 from dataclasses import dataclass, field
 from typing import Any
 
-from claude_agent_sdk import (  # noqa: F401  (for your code)
-    AgentDefinition,
-    AssistantMessage,
-    ClaudeAgentOptions,
-    HookMatcher,
-    ToolUseBlock,
-)
+from claude_agent_sdk import AgentDefinition, AssistantMessage, ClaudeAgentOptions, HookMatcher, ToolUseBlock
 
-from triage import runner  # noqa: F401  (for your code)
-from triage.agent import summarise_run  # noqa: F401  (for your code)
+from triage import runner
+from triage.agent import summarise_run
 from triage.config import Settings
-from triage.options import build_options  # noqa: F401  (for your code)
-from triage.prompts import render_prompt  # noqa: F401  (for your code)
-from triage.sdk_tools import sdk_tool_name  # noqa: F401  (for your code)
+from triage.options import build_options
+from triage.prompts import render_prompt
+from triage.sdk_tools import sdk_tool_name
 from triage.tools import ToolRegistry
 
 AGENT_TOOL = "Agent"
@@ -70,13 +64,30 @@ class OrchestratorSummary:
 
 def build_agent_definitions(specs: list[SubagentSpec] | None = None) -> dict[str, AgentDefinition]:
     """One AgentDefinition per spec, keyed by the spec's name."""
-    raise NotImplementedError("Task 9: see TASKS.md")
+    # >>> TASK 9
+    return {
+        spec.name: AgentDefinition(
+            description=spec.description,
+            prompt=render_prompt(spec.prompt_name),
+            tools=[sdk_tool_name(name) for name in spec.tools],
+            model=SUBAGENT_MODEL,
+            maxTurns=spec.max_turns,
+        )
+        for spec in (SUBAGENTS if specs is None else specs)
+    }
+    # <<< TASK 9
 
 
 def make_subagent_stop_hook(subagent_log: list[dict[str, Any]]):
     """SubagentStop hook factory: record which subagent finished and its final message."""
 
-    raise NotImplementedError("Task 9: see TASKS.md")
+    # >>> TASK 9
+    async def on_subagent_stop(input_data: dict[str, Any], tool_use_id: str | None, context: Any) -> dict[str, Any]:
+        subagent_log.append({"agent": input_data.get("agent_type"), "report": input_data.get("last_assistant_message")})
+        return {}
+
+    return on_subagent_stop
+    # <<< TASK 9
 
 
 def build_orchestrator_options(
@@ -87,12 +98,43 @@ def build_orchestrator_options(
     prompt_name: str = "orchestrator_system",
 ) -> ClaudeAgentOptions:
     """Task 3's options, plus the subagents, the Agent tool to start them, and a SubagentStop hook."""
-    raise NotImplementedError("Task 9: see TASKS.md")
+    # >>> TASK 9
+    options = build_options(registry, settings, audit_log, prompt_name=prompt_name)
+    hooks = dict(options.hooks or {})
+    hooks["SubagentStop"] = [
+        HookMatcher(hooks=[make_subagent_stop_hook(subagent_log if subagent_log is not None else [])])
+    ]
+    return dataclasses.replace(
+        options,
+        tools=[AGENT_TOOL],
+        allowed_tools=[*options.allowed_tools, AGENT_TOOL],
+        agents=build_agent_definitions(),
+        env={**options.env, "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"},
+        hooks=hooks,
+    )
+    # <<< TASK 9
 
 
 def summarise_orchestrator_run(messages: list[Any]) -> OrchestratorSummary:
     """Task 1's summary, plus who the main agent delegated to and which tools ran inside subagents."""
-    raise NotImplementedError("Task 9: see TASKS.md")
+    # >>> TASK 9
+    base = summarise_run(messages)
+    delegations: list[str] = []
+    subagent_tool_calls: list[str] = []
+    for message in messages:
+        if not isinstance(message, AssistantMessage):
+            continue
+        for block in message.content:
+            if not isinstance(block, ToolUseBlock):
+                continue
+            if message.parent_tool_use_id:
+                subagent_tool_calls.append(block.name)
+            elif block.name in (AGENT_TOOL, "Task"):
+                delegations.append(block.input.get("subagent_type", ""))
+    return OrchestratorSummary(
+        base.text, base.num_turns, base.total_cost_usd, base.is_error, delegations, subagent_tool_calls
+    )
+    # <<< TASK 9
 
 
 async def run_orchestrator(
@@ -102,4 +144,7 @@ async def run_orchestrator(
     audit_log: list[dict[str, Any]] | None = None,
     subagent_log: list[dict[str, Any]] | None = None,
 ) -> OrchestratorSummary:
-    raise NotImplementedError("Task 9: see TASKS.md")
+    # >>> TASK 9
+    options = build_orchestrator_options(registry, settings, audit_log, subagent_log)
+    return summarise_orchestrator_run(await runner.run(prompt, options))
+    # <<< TASK 9

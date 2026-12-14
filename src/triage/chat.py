@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import asyncio  # noqa: F401  (for your code)
+import asyncio
 from typing import Any
 
-from claude_agent_sdk import ClaudeSDKClient  # noqa: F401  (for your code)
+from claude_agent_sdk import ClaudeSDKClient
 
-from triage.agent import RunSummary, summarise_run  # noqa: F401  (for your code)
+from triage.agent import RunSummary, summarise_run
 from triage.config import Settings
-from triage.options import build_options  # noqa: F401  (for your code)
+from triage.options import build_options
 from triage.tools import ToolRegistry
 
 
@@ -24,14 +24,39 @@ class SdkChat:
     """
 
     def __init__(self, registry: ToolRegistry, settings: Settings, client: Any = None) -> None:
-        raise NotImplementedError("Task 8: see TASKS.md")
+        # >>> TASK 8
+        self.options = build_options(registry, settings)
+        self.client = client if client is not None else ClaudeSDKClient(options=self.options)
+        self.turns: list[RunSummary] = []
+        # <<< TASK 8
 
     async def __aenter__(self) -> "SdkChat":
-        raise NotImplementedError("Task 8: see TASKS.md")
+        # >>> TASK 8
+        await self.client.connect()
+        return self
+        # <<< TASK 8
 
     async def __aexit__(self, *exc_info: Any) -> None:
-        raise NotImplementedError("Task 8: see TASKS.md")
+        # >>> TASK 8
+        await self.client.disconnect()
+        # <<< TASK 8
 
     async def send(self, text: str, timeout: float | None = 120.0) -> RunSummary:
         """Send one customer message and return the agent's reply for this turn."""
-        raise NotImplementedError("Task 8: see TASKS.md")
+        # >>> TASK 8
+        if not text.strip():
+            raise ValueError("Message must not be empty")
+        await self.client.query(text)
+
+        async def collect() -> list[Any]:
+            return [message async for message in self.client.receive_response()]
+
+        try:
+            messages = await asyncio.wait_for(collect(), timeout)
+        except asyncio.TimeoutError:
+            await self.client.interrupt()
+            raise TimeoutError(f"No reply within {timeout} seconds") from None
+        result = summarise_run(messages)
+        self.turns.append(result)
+        return result
+        # <<< TASK 8
