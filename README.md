@@ -10,7 +10,7 @@ Each level is a branch. Every level starts from the same codebase and has the sa
 |---|---|---|
 | `level-1` | The core: 15 tasks covering Luke's brief | Luke's description of the round |
 | `level-2` | Level 1, plus SQL, messy data and command-line options | Indicium's own interview reports (Python and SQL) |
-| `level-3` | Level 2, plus embeddings and retrieval, privacy filtering and async batches | General AI-engineer interview guides |
+| `level-3` | Level 2, plus embeddings, retrieval, hybrid search and checking answers against their sources (RAG) | General AI-engineer interview guides |
 
 Each level has a matching `-solutions` branch. Try a task before you look.
 
