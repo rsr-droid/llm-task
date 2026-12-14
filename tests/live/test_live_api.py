@@ -76,3 +76,38 @@ async def test_task10_and_11_sdk_agent(registry):
     assert sdk_tool_name("get_card_status") in run.tool_calls
     assert run.num_turns <= 8
     assert any(entry["tool"] == sdk_tool_name("get_card_status") for entry in audit_log)
+
+
+# ---- Subagents (Tasks 23 and 24) ----
+
+FRAUD_MESSAGE = (
+    "Account: ACC-1001\n" "There are two payments of £899 to LUXEWATCH LTD that I didn't make. Please look into it."
+)
+
+
+def test_task23_orchestrator_delegates_to_the_fraud_investigator(live_llm, registry, escalations):
+    from triage.subagents import run_orchestrator
+
+    result = run_orchestrator(live_llm, registry, FRAUD_MESSAGE)
+    assert result.stop_reason == "end_turn"
+    assert "fraud-investigator" in [run.agent for run in result.subagent_runs]
+    investigator = next(run for run in result.subagent_runs if run.agent == "fraud-investigator")
+    assert "ACC-1001" in investigator.task
+    assert any(call.name == "get_recent_transactions" for call in investigator.result.tool_calls)
+    assert escalations.for_account("ACC-1001")
+
+
+async def test_task24_sdk_orchestrator_uses_a_subagent(registry):
+    from triage.sdk_subagents import run_sdk_orchestrator
+
+    subagent_log = []
+    run = await run_sdk_orchestrator(
+        FRAUD_MESSAGE + "\nUse the fraud-investigator agent and wait for its report before you answer.",
+        registry,
+        LLMClient().settings,
+        subagent_log=subagent_log,
+    )
+    assert run.is_error is False
+    assert "fraud-investigator" in run.delegations
+    assert sdk_tool_name("get_recent_transactions") in run.subagent_tool_calls
+    assert any(entry["agent"] == "fraud-investigator" for entry in subagent_log)
