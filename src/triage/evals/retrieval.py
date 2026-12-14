@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
     from triage.embeddings import CachedEmbedder, VoyageEmbedder
     from triage.search import KeywordIndex, VectorIndex, chunk_all, load_policies
 
-    parser = argparse.ArgumentParser(description="Compare keyword and vector retrieval")
+    parser = argparse.ArgumentParser(description="Compare keyword, vector and hybrid retrieval")
     parser.add_argument("--k", type=int, default=3)
     parser.add_argument("--keyword-only", action="store_true", help="skip the vector index (no Voyage needed)")
     args = parser.parse_args(argv)
@@ -97,6 +97,11 @@ def main(argv: list[str] | None = None) -> int:
         vector = VectorIndex(CachedEmbedder(VoyageEmbedder(), EMBEDDING_CACHE))
         vector.add(chunks)
         indexes["vector"] = vector
+        # >>> TASK 23
+        from triage.hybrid import HybridIndex
+
+        indexes["hybrid"] = HybridIndex(keyword, vector)  # both already hold the chunks
+        # <<< TASK 23
     print(format_comparison(indexes, load_retrieval_cases(), args.k))
     return 0
     # <<< TASK 22

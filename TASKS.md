@@ -1,8 +1,8 @@
 # Tasks: Level 3
 
-Level 3 is the 15 core tasks from Level 1 and the three Level 2 tasks, plus Tasks 19 to 24 at the end. Level 1 covers what Luke said the round tests. Level 2 adds Python and SQL fundamentals from Indicium's own interview reports. Level 3 adds topics that general guides to AI engineer interviews list often but nobody has reported from Indicium: embeddings and retrieval, retrieval evals, personal data, and concurrency and cost. They're extra questions, not harder ones.
+Level 3 is the 15 core tasks from Level 1 and the three Level 2 tasks, plus Tasks 19 to 24 at the end. Level 1 covers what Luke said the round tests. Level 2 adds Python and SQL fundamentals from Indicium's own interview reports. Level 3 adds retrieval-augmented generation (RAG), which general guides to AI engineer interviews list often but nobody has reported from Indicium: embeddings, vector and hybrid search, cited answers, and evals for both retrieval and answers. They're extra questions, not harder ones.
 
-Anthropic doesn't offer an embedding model, and its docs point to Voyage AI, so Tasks 19 to 22 use the `voyageai` package. The unit tests don't need a Voyage key. See the README for running the live tests with a key or a local model.
+Anthropic doesn't offer an embedding model, and its docs point to Voyage AI, so Tasks 19 to 23 use the `voyageai` package. The unit tests don't need a Voyage key. See the README for running the live tests with a key or a local model.
 ## Background
 
 Northgate Bank (made up) receives customer messages by email and chat. This repository is the start of a service that triages each message with Claude, lets a support agent look things up with tools, escalates risky cases to a person, and measures itself with evals.
@@ -297,7 +297,7 @@ File: `src/triage/cli.py`. Tests: `test_task18_cli_options.py`. Builds on: Task 
 6. A dry run from `main` creates neither an `LLMClient` nor a database file.
 7. Keep `run(folder, repo, llm)` working; the existing tests use it.
 
-## Level 3: Retrieval, privacy and scale
+## Level 3: Retrieval (RAG)
 
 ### Task 19: Embeddings with a cache
 
@@ -357,31 +357,39 @@ File: `src/triage/evals/retrieval.py`. Tests: `test_task22_retrieval_eval.py`. B
    with `misses: none` when there aren't any.
 5. `python -m triage.evals.retrieval --k 3` compares the keyword index with a vector index that uses `CachedEmbedder(VoyageEmbedder(), EMBEDDING_CACHE)`, so a second run makes no Voyage calls. `--keyword-only` skips the vector index. Without `VOYAGE_API_KEY` and without a local model, it exits with a usage error that says how to fix it.
 
-### Task 23: Keep personal details away from the model
+### Task 23: Hybrid search
 
-Files: `src/triage/privacy.py`, `src/triage/pipeline.py`. Tests: `test_task23_privacy.py`. Builds on: Task 7.
+Files: `src/triage/hybrid.py`, and `main` in `src/triage/evals/retrieval.py`. Tests: `test_task23_hybrid.py`. Builds on: Tasks 20 and 22; the tests use stub indexes and the fake embedder.
 
-1. `redact(text)` applies each pattern in `PATTERNS`, in order, replacing every match with `[<LABEL>]`, for example `[CARD]`.
-2. It returns a `Redaction` with the new text and a count per label, including only labels that matched.
-3. Internal IDs such as `ACC-1001`, dates and amounts stay as they are.
-4. `handle_message` redacts the message before anything else, so triage and the agent only see the redacted text. When anything was redacted, it logs `Redacted <n> items from <message_id>` at INFO level.
+Keyword search finds exact terms that embeddings can blur; vector search finds paraphrases that share no words with the policy. Hybrid search runs both and merges the two rankings with reciprocal rank fusion (RRF). RRF uses each chunk's position in each ranking rather than its score, so the two indexes' scores don't need to be on the same scale.
 
-### Task 24: Triage a batch concurrently
+1. `reciprocal_rank_fusion(rankings, rrf_k=60)` takes rankings of `Hit`s, each best first, and returns one ranking. A chunk's fused score is the sum of `1 / (rrf_k + rank)` over the rankings it appears in, with `rank` counting from 1. Match chunks by `chunk.id`.
+2. Return one `Hit` per chunk with its fused score, best first. Ties keep the order in which the chunks first appear, reading the first ranking and then the second.
+3. `HybridIndex.add(chunks)` adds the chunks to both indexes.
+4. `HybridIndex.search(query, k=3, min_score=0.0)` asks each index for `max(k, self.candidates)` hits with the same `min_score`, drops hits with a score of 0 or less (they share nothing with the query), fuses the two rankings with `self.rrf_k`, and returns the top `k`. Each index applies `min_score` to its own scores, because fused scores are on a different scale.
+5. In `main` in `retrieval.py` (Task 22), when the vector index is built, add a third line, `hybrid`, using `HybridIndex(keyword, vector)`. Both indexes already hold the chunks, so don't add them again.
 
-File: `src/triage/batch.py`. Tests: `test_task24_batch.py`. Builds on: Task 3 (the same request, sent with the async client). Read the [Async usage](https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/python#async-usage) section of the Python SDK docs.
+For example, if the keyword index ranks chunks a, b, c and the vector index ranks b, c, d, then b scores `1/62 + 1/61`, c `1/63 + 1/62`, a `1/61` and d `1/63`, so the top two are b and c.
 
-1. `estimate_cost(model, input_tokens, output_tokens)` uses `PRICES_PER_MTOK` (USD per million tokens). An unknown model raises `ValueError("No price for model <model>")`.
-2. `triage_batch(client, settings, messages, *, max_concurrency=5)` triages each `(message_id, text)` with `client.messages.parse` and `TriageOutput`, as in Task 3, using an `asyncio.Semaphore` so no more than `max_concurrency` requests are in flight. `max_concurrency` below 1 raises `ValueError`.
-3. Results come back in the same order as `messages`, whatever order the responses arrive in.
-4. An API error for one message doesn't stop the others. That item gets `error="<ExceptionType>: <message>"` and no result, and a warning is logged: `Failed <message_id>: <ExceptionType>`.
-5. Output that fails validation, or a `stop_reason` other than `end_turn`, gives a `needs_review` result, as in Task 3.
-6. Sum the input and output tokens of every response, set `cost_usd`, and record the most requests in flight at once in `max_in_flight`.
-7. `format_batch_report(report)` returns three lines:
+### Task 24: Check that answers are supported by their sources
+
+File: `src/triage/evals/grounding.py`. Tests: `test_task24_grounding.py`. Builds on: Task 21 for the answers and Task 22 for the questions; the judge works like Task 13's.
+
+Task 21 checks that an answer cites an extract it retrieved, but not that the extract says what the answer claims: a real citation can sit next to a made-up detail. This eval asks an LLM judge to split each answer into claims and check each one against the extracts it cites. The judge's prompt is `prompts/grounding_judge.txt` (placeholders `$question`, `$extracts` and `$answer`), and `GroundingOutput` is the shape it returns.
+
+1. `check_grounding(llm, question, answer)` raises `ValueError` for a not-found answer, without calling the API.
+2. `extracts` holds only the cited extracts, in the order of `answer.citations`: each one as `[<chunk id>]`, a newline and the chunk's text from `answer.hits`, separated by blank lines.
+3. Call `messages.parse` with the judge model, `max_tokens=1024`, `output_format=GroundingOutput` and one user message rendered from `grounding_judge`. No system prompt. Record usage.
+4. Return a `GroundingVerdict`: `supported` is true when every claim is supported, and `unsupported` lists the claims that aren't, in order.
+5. Never raise on bad judge output. Return `supported=False` with `error="invalid_output"` when `parse` raises `ValidationError`, `error="stop_reason=<stop_reason>"` when `stop_reason` isn't `end_turn`, and `error="no_claims"` when the judge returns no claims.
+6. `evaluate_grounding(llm, index, cases, k=3, min_score=0.3)` calls `answer_policy_question(llm, index, case.question, k=k, min_score=min_score)` for each case, then `check_grounding` for each answer that isn't not-found. Each case gives a `GroundingResult` with the status `not_found`, `supported`, `unsupported` (with the unsupported claims) or `error`. The tests replace both functions in this module, so call them by those names.
+7. `build_grounding_report(results)` returns a dict with `cases`, `answered` (everything not not-found), `not_found`, `judged` (supported plus unsupported), `supported`, `errors`, `support_rate` (`supported / judged`, or `0.0` when nothing was judged) and `unsupported_ids`. An empty list raises `ValueError`.
+8. `format_grounding_report(report)` returns three lines, with `Unsupported: none` when there are none:
 
    ```
-   Triaged 5 of 6 messages (1 failed)
-   Tokens: 1200 in, 340 out
-   Estimated cost: $0.0003
+   Answered: 3 of 4  Not found: 1
+   Supported: 1 of 2 (50.0%)  Judge errors: 1
+   Unsupported: r3
    ```
 
-8. `python -m triage.batch data/messages --concurrency 3` triages a folder and prints the report.
+9. `python -m triage.evals.grounding --limit 6` answers the first 6 questions from `data/retrieval_cases.jsonl` with the keyword index (`--k`, default 3; `--min-score`, default 0.1), prints the report, then `Tokens: <in> in, <out> out over <calls> calls`. It creates the client with `LLMClient()`, because the test replaces `LLMClient` in this module.
