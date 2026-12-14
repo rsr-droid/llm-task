@@ -125,26 +125,35 @@ To have Claude play the interviewer, paste the prompt at the end of this file in
 **Task 20 (chunking and vector search)**
 - Voyage vectors are already normalised to length 1. Why normalise anyway?
 - How did you pick `max_chars`? What goes wrong with chunks that are too small, and too big?
-- When would keyword search beat vector search? (Exact codes, product names, rare terms.) How would you combine them?
+- When would keyword search beat vector search? (Exact codes, product names, rare terms.) How would you combine them? (Task 23.)
 
 **Task 21 (cited answers)**
 - Why check the citations in code instead of trusting the prompt?
 - Why not call the model at all when nothing is retrieved?
-- How would you evaluate whether an answer is supported by its citations, not just whether it has them?
+- How would you evaluate whether an answer is supported by its citations, not just whether it has them? (Task 24.)
 
 **Task 22 (retrieval eval)**
 - Why measure retrieval separately from the final answer?
 - What do recall@k and MRR each tell you that the other doesn't?
 - Sixteen cases: how confident are you in a 6-point difference? How would you build a bigger set?
 
-**Task 23 (personal details)**
-- Why does the order of the patterns matter? Give an example.
-- What will these regexes miss, and what would you use instead in production?
-- The agent's tools still return real account data. Is that a problem?
+**Task 23 (hybrid search)**
+- Why fuse the ranks rather than add the two scores? (TF-IDF and cosine scores are on different scales; ranks need no calibrating.)
+- What does `rrf_k` do? (A larger value flattens the gap between ranks, so a chunk near the top of both lists beats one at the top of only one. 60 is the value from the paper that introduced RRF.)
+- Why can't Task 21's `min_score=0.3` apply to the fused score?
+- Did hybrid beat both indexes on your eval? Which cases changed, and are 16 cases enough to tell?
 
-**Task 24 (async batch)**
-- Why a semaphore rather than sending everything at once? What limits are you protecting?
-- `asyncio.gather` with and without `return_exceptions=True`: what's the difference here?
+**Task 24 (supported answers)**
+- What does this catch that Task 21's citation check doesn't?
+- Why show the judge only the cited extracts, not everything that was retrieved?
+- How would you know the judge itself is right? (Label some answers by hand and measure agreement, as in Task 14.)
+- Is a high not-found rate good or bad? (It depends whether the questions were answerable: a not-found on an answerable question is a retrieval or threshold miss.)
+
+**Talking points with no task: personal data, concurrency and cost**
+- Customer messages can contain card numbers, emails and phone numbers. Would you remove them before they reach the model? How, and what would regular expressions miss?
+- If you redact with several patterns, why does their order matter? (A card number contains runs of digits that an account-number pattern would also match.)
+- How would you triage 100,000 messages? Why cap concurrency, for example with an `asyncio.Semaphore`, rather than send everything at once? What limits are you protecting?
+- `asyncio.gather` with and without `return_exceptions=True`: what's the difference?
 - When would you use the Message Batches API instead? (Large jobs that can wait up to 24 hours, at half the price.)
 
 ## Prompt for Claude chat as the interviewer
