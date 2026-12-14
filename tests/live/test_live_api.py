@@ -13,13 +13,12 @@ import pytest
 
 from triage.agent import run_agent
 from triage.classify import triage
-from triage.evals.grounding import check_grounding
 from triage.evals.judge import judge_reply
 from triage.llm import LLMClient
-from triage.policy_qa import NOT_FOUND, PolicyAnswer, answer_policy_question
+from triage.policy_qa import NOT_FOUND, answer_policy_question
 from triage.reply import draft_reply
 from triage.sdk_agent import run_sdk_agent, sdk_tool_name
-from triage.search import Chunk, Hit, KeywordIndex, chunk_all, load_policies
+from triage.search import KeywordIndex, chunk_all, load_policies
 
 pytestmark = pytest.mark.live
 
@@ -140,40 +139,36 @@ def test_task21_policy_question_outside_the_policies(live_llm, keyword_index):
     assert answer.text == NOT_FOUND or answer.citations
 
 
-@needs_voyage
-def test_task23_hybrid_search_finds_the_policy(tmp_path, keyword_index):
-    from triage.embeddings import CachedEmbedder, VoyageEmbedder
-    from triage.hybrid import HybridIndex
-    from triage.search import VectorIndex
+# ---- Subagents (Tasks 23 and 24) ----
 
-    vector = VectorIndex(CachedEmbedder(VoyageEmbedder(), tmp_path / "cache.json"))
-    vector.add(chunk_all(load_policies()))
-    hits = HybridIndex(keyword_index, vector).search("I can't sign in on my new mobile", k=3)
-    assert any(hit.chunk.policy == "app-access" for hit in hits)
-
-
-UNFREEZE = Hit(
-    Chunk(
-        "card-freezing#2", "card-freezing", "A customer can unfreeze their card in the app under Card, then Unfreeze."
-    ),
-    0.7,
+FRAUD_MESSAGE = (
+    "Account: ACC-1001\n" "There are two payments of £899 to LUXEWATCH LTD that I didn't make. Please look into it."
 )
 
 
-def test_task24_judge_accepts_a_supported_answer(live_llm):
-    answer = PolicyAnswer(
-        "Unfreeze it in the app under Card, then Unfreeze [card-freezing#2].", ["card-freezing#2"], [UNFREEZE]
-    )
-    verdict = check_grounding(live_llm, "How do I unfreeze my card?", answer)
-    assert (verdict.error, verdict.supported) == (None, True)
+def test_task23_orchestrator_delegates_to_the_fraud_investigator(live_llm, registry, escalations):
+    from triage.subagents import run_orchestrator
+
+    result = run_orchestrator(live_llm, registry, FRAUD_MESSAGE)
+    assert result.stop_reason == "end_turn"
+    assert "fraud-investigator" in [run.agent for run in result.subagent_runs]
+    investigator = next(run for run in result.subagent_runs if run.agent == "fraud-investigator")
+    assert "ACC-1001" in investigator.task
+    assert any(call.name == "get_recent_transactions" for call in investigator.result.tool_calls)
+    assert escalations.for_account("ACC-1001")
 
 
-def test_task24_judge_catches_a_claim_the_extract_doesnt_support(live_llm):
-    answer = PolicyAnswer(
-        "Visit any branch with photo ID and we'll unfreeze it within 2 hours [card-freezing#2].",
-        ["card-freezing#2"],
-        [UNFREEZE],
+async def test_task24_sdk_orchestrator_uses_a_subagent(registry):
+    from triage.sdk_subagents import run_sdk_orchestrator
+
+    subagent_log = []
+    run = await run_sdk_orchestrator(
+        FRAUD_MESSAGE + "\nUse the fraud-investigator agent and wait for its report before you answer.",
+        registry,
+        LLMClient().settings,
+        subagent_log=subagent_log,
     )
-    verdict = check_grounding(live_llm, "How do I unfreeze my card?", answer)
-    assert (verdict.error, verdict.supported) == (None, False)
-    assert verdict.unsupported
+    assert run.is_error is False
+    assert "fraud-investigator" in run.delegations
+    assert sdk_tool_name("get_recent_transactions") in run.subagent_tool_calls
+    assert any(entry["agent"] == "fraud-investigator" for entry in subagent_log)

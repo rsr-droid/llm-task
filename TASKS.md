@@ -1,15 +1,15 @@
 # Tasks: Level 3
 
-Level 3 is the 15 core tasks from Level 1 and the three Level 2 tasks, plus Tasks 19 to 24 at the end. Level 1 covers what Luke said the round tests. Level 2 adds Python and SQL fundamentals from Indicium's own interview reports. Level 3 adds retrieval-augmented generation (RAG), which general guides to AI engineer interviews list often but nobody has reported from Indicium: embeddings, vector and hybrid search, cited answers, and evals for both retrieval and answers. They're extra questions, not harder ones.
+Level 3 is the 15 core tasks from Level 1 and the three Level 2 tasks, plus Tasks 19 to 22 at the end. Level 1 covers what Luke said the round tests. Level 2 adds Python and SQL fundamentals from Indicium's own interview reports. Level 3 adds retrieval-augmented generation (RAG), which general guides to AI engineer interviews list often but nobody has reported from Indicium: embeddings, vector search, cited answers and retrieval evals. They're extra questions, not harder ones.
 
-Anthropic doesn't offer an embedding model, and its docs point to Voyage AI, so Tasks 19 to 23 use the `voyageai` package. The unit tests don't need a Voyage key. See the README for running the live tests with a key or a local model.
+Anthropic doesn't offer an embedding model, and its docs point to Voyage AI, so Tasks 19 to 22 use the `voyageai` package. The unit tests don't need a Voyage key. See the README for running the live tests with a key or a local model.
 ## Background
 
 Northgate Bank (made up) receives customer messages by email and chat. This repository is the start of a service that triages each message with Claude, lets a support agent look things up with tools, escalates risky cases to a person, and measures itself with evals.
 
 Some of the code already works: the data models, the SQLite repository, the bank data, the tool registry, the command-line runner and the fake API server used by the tests. The tasks below add the parts that use Claude.
 
-There are more tasks than fit in an hour, as in the real interview. Before you start, pick an order and say why. Each task says what it builds on: Tasks 1 and 8 need nothing else, and Task 2's `render_prompt` is used almost everywhere. Each task names the files to change and the test file that checks it. Run one task's tests with, for example, `pytest tests/unit/test_task05_agent_loop.py`.
+There are more tasks than fit in an hour, as in the real interview. Before you start, pick an order and say why. Tasks 23 and 24, on subagents, were added after the other levels' tasks, so their numbers are out of order; they sit with the other agent tasks below. Each task says what it builds on: Tasks 1 and 8 need nothing else, and Task 2's `render_prompt` is used almost everywhere. Each task names the files to change and the test file that checks it. Run one task's tests with, for example, `pytest tests/unit/test_task05_agent_loop.py`.
 
 For every task:
 
@@ -134,6 +134,19 @@ File: `src/triage/session.py`. Tests: `test_task09_session.py`. Builds on: Task 
 2. After each turn, trim the history to at most `max_messages` by dropping the oldest messages. The history must always start with a user message that isn't a tool result, so a `tool_use` is never separated from its `tool_result`. Two helpers split this up: `_is_fresh_user_turn(message)` says whether a message is a user turn the customer typed rather than tool results, and `ChatSession._trim()` does the trimming.
 3. `reset()` clears the history.
 
+### Task 23: Delegate to subagents
+
+File: `src/triage/subagents.py`. Tests: `test_task23_subagents.py`. Builds on: Task 5, and Task 6 for the card specialist.
+
+A subagent is a second agent loop that the main agent starts for a focused job. It has its own system prompt, fewer tools and a fresh conversation, and it returns only its final report, so its tool calls never fill up the main agent's context. `SubagentSpec` describes one, and `SUBAGENTS` defines two: a fraud investigator and a card specialist. Their prompts, and the main agent's `orchestrator_system` prompt, are in `prompts/`.
+
+1. `subagent_registry(registry, spec)` returns a `ToolRegistry` with only the spec's tools, in the spec's order. A spec that includes `escalate_to_human` or `delegate` raises `ValueError`, because only the main agent may escalate or delegate. An unknown tool raises the registry's `ToolError`.
+2. `run_subagent(llm, registry, spec, task)` runs the Task 5 loop with that registry, the task as the only message, `system=render_prompt(spec.prompt_name)` and `max_turns=spec.max_turns`.
+3. `build_delegate_tool(llm, registry, specs, runs)` returns a `Tool` named `delegate` with two required string inputs: `agent`, an `enum` of the spec names in order, and `task`. Its description includes each subagent's name and description.
+4. When Claude calls it, `delegate` runs the subagent and returns `{"agent": <name>, "report": <the subagent's final text>}`. It appends a `SubagentRun` to `runs`, including the tokens the subagent used: the change in `llm.usage` during its run.
+5. An unknown agent raises `ToolError("Unknown subagent: <agent>")` and a blank task raises `ToolError("task must not be empty")`, both without running anything. A subagent that stops with `max_turns` raises `ToolError("<agent> did not finish within <max_turns> turns")` after its run is recorded. Task 5's loop sends these back to Claude as error results.
+6. `run_orchestrator(llm, registry, user_message, specs=None, max_turns=8)` runs the main agent with every registry tool plus `delegate` (last), the `orchestrator_system` prompt, and `SUBAGENTS` when `specs` is `None`. It returns an `OrchestratorResult` with the main agent's text, stop reason and `AgentResult`, and the subagent runs.
+
 ## Claude Agent SDK
 
 Luke said "Claude SDK", which could mean the Messages API client (`anthropic`) or the Claude Agent SDK (`claude-agent-sdk`), so both are covered.
@@ -167,6 +180,25 @@ File: `src/triage/sdk_agent.py`. Tests: `test_task11_hooks.py`. Builds on: Task 
 1. `require_escalation_reason` is a PreToolUse hook. If the escalation's `reason` is shorter than 10 characters once stripped, it denies the call with the reason `Escalations need a specific reason of at least 10 characters.` Otherwise it returns `{}`.
 2. `make_audit_hook(audit_log)` returns a PostToolUse hook that appends `{"tool": <tool_name>, "input": <tool_input>}` to `audit_log` and returns `{}`.
 3. `build_hooks(audit_log)` applies `require_escalation_reason` only to `mcp__bank__escalate_to_human`, and the audit hook to every tool.
+
+### Task 24: Subagents on the Agent SDK
+
+File: `src/triage/sdk_subagents.py`. Tests: `test_task24_sdk_subagents.py`. Builds on: Tasks 10 and 11. It uses `SUBAGENTS` from Task 23's file, which is already written, so you don't need Task 23's code. Read [Subagents in the SDK](https://code.claude.com/docs/en/agent-sdk/subagents) first.
+
+The Agent SDK has subagents built in: you define them with `AgentDefinition`, and the main agent starts them with its `Agent` tool.
+
+1. `build_agent_definitions(specs=None)` returns one `AgentDefinition` per spec (`SUBAGENTS` by default), keyed by the spec's name, in order. Each has the spec's `description`, `prompt=render_prompt(spec.prompt_name)`, `tools` as the SDK names of the spec's tools (`sdk_tool_name`), `model="haiku"` and `maxTurns=spec.max_turns`.
+2. `make_subagent_stop_hook(subagent_log)` returns a SubagentStop hook that appends `{"agent": <agent_type>, "report": <last_assistant_message>}` from its input to `subagent_log`, and returns `{}`.
+3. `build_orchestrator_options(registry, settings, audit_log=None, subagent_log=None)` starts from Task 10's `build_options` and changes five things. Everything else stays as Task 10 set it.
+   - `system_prompt` is `render_prompt("orchestrator_system")`.
+   - `tools` is `["Agent"]`, the only built-in tool, and `"Agent"` is added to the end of `allowed_tools`.
+   - `agents` is `build_agent_definitions()`.
+   - `env` includes `CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH="1"`, so subagents can't start subagents of their own.
+   - `hooks` keeps Task 11's hooks and adds a `SubagentStop` entry with the hook from requirement 2.
+4. `summarise_orchestrator_run(messages)` returns Task 10's summary fields plus two lists:
+   - `delegations`: the `subagent_type` input of every `ToolUseBlock` the main agent sent to the `Agent` tool, in order. Older SDK versions call the tool `Task`, so accept both names.
+   - `subagent_tool_calls`: the name of every `ToolUseBlock` in an `AssistantMessage` whose `parent_tool_use_id` is set, which means it ran inside a subagent.
+5. `run_sdk_orchestrator(prompt, registry, settings, audit_log=None, subagent_log=None)` runs `query` with those options and returns the summary.
 
 ## Evals
 
@@ -356,40 +388,3 @@ File: `src/triage/evals/retrieval.py`. Tests: `test_task22_retrieval_eval.py`. B
 
    with `misses: none` when there aren't any.
 5. `python -m triage.evals.retrieval --k 3` compares the keyword index with a vector index that uses `CachedEmbedder(VoyageEmbedder(), EMBEDDING_CACHE)`, so a second run makes no Voyage calls. `--keyword-only` skips the vector index. Without `VOYAGE_API_KEY` and without a local model, it exits with a usage error that says how to fix it.
-
-### Task 23: Hybrid search
-
-Files: `src/triage/hybrid.py`, and `main` in `src/triage/evals/retrieval.py`. Tests: `test_task23_hybrid.py`. Builds on: Tasks 20 and 22; the tests use stub indexes and the fake embedder.
-
-Keyword search finds exact terms that embeddings can blur; vector search finds paraphrases that share no words with the policy. Hybrid search runs both and merges the two rankings with reciprocal rank fusion (RRF). RRF uses each chunk's position in each ranking rather than its score, so the two indexes' scores don't need to be on the same scale.
-
-1. `reciprocal_rank_fusion(rankings, rrf_k=60)` takes rankings of `Hit`s, each best first, and returns one ranking. A chunk's fused score is the sum of `1 / (rrf_k + rank)` over the rankings it appears in, with `rank` counting from 1. Match chunks by `chunk.id`.
-2. Return one `Hit` per chunk with its fused score, best first. Ties keep the order in which the chunks first appear, reading the first ranking and then the second.
-3. `HybridIndex.add(chunks)` adds the chunks to both indexes.
-4. `HybridIndex.search(query, k=3, min_score=0.0)` asks each index for `max(k, self.candidates)` hits with the same `min_score`, drops hits with a score of 0 or less (they share nothing with the query), fuses the two rankings with `self.rrf_k`, and returns the top `k`. Each index applies `min_score` to its own scores, because fused scores are on a different scale.
-5. In `main` in `retrieval.py` (Task 22), when the vector index is built, add a third line, `hybrid`, using `HybridIndex(keyword, vector)`. Both indexes already hold the chunks, so don't add them again.
-
-For example, if the keyword index ranks chunks a, b, c and the vector index ranks b, c, d, then b scores `1/62 + 1/61`, c `1/63 + 1/62`, a `1/61` and d `1/63`, so the top two are b and c.
-
-### Task 24: Check that answers are supported by their sources
-
-File: `src/triage/evals/grounding.py`. Tests: `test_task24_grounding.py`. Builds on: Task 21 for the answers and Task 22 for the questions; the judge works like Task 13's.
-
-Task 21 checks that an answer cites an extract it retrieved, but not that the extract says what the answer claims: a real citation can sit next to a made-up detail. This eval asks an LLM judge to split each answer into claims and check each one against the extracts it cites. The judge's prompt is `prompts/grounding_judge.txt` (placeholders `$question`, `$extracts` and `$answer`), and `GroundingOutput` is the shape it returns.
-
-1. `check_grounding(llm, question, answer)` raises `ValueError` for a not-found answer, without calling the API.
-2. `extracts` holds only the cited extracts, in the order of `answer.citations`: each one as `[<chunk id>]`, a newline and the chunk's text from `answer.hits`, separated by blank lines.
-3. Call `messages.parse` with the judge model, `max_tokens=1024`, `output_format=GroundingOutput` and one user message rendered from `grounding_judge`. No system prompt. Record usage.
-4. Return a `GroundingVerdict`: `supported` is true when every claim is supported, and `unsupported` lists the claims that aren't, in order.
-5. Never raise on bad judge output. Return `supported=False` with `error="invalid_output"` when `parse` raises `ValidationError`, `error="stop_reason=<stop_reason>"` when `stop_reason` isn't `end_turn`, and `error="no_claims"` when the judge returns no claims.
-6. `evaluate_grounding(llm, index, cases, k=3, min_score=0.3)` calls `answer_policy_question(llm, index, case.question, k=k, min_score=min_score)` for each case, then `check_grounding` for each answer that isn't not-found. Each case gives a `GroundingResult` with the status `not_found`, `supported`, `unsupported` (with the unsupported claims) or `error`. The tests replace both functions in this module, so call them by those names.
-7. `build_grounding_report(results)` returns a dict with `cases`, `answered` (everything not not-found), `not_found`, `judged` (supported plus unsupported), `supported`, `errors`, `support_rate` (`supported / judged`, or `0.0` when nothing was judged) and `unsupported_ids`. An empty list raises `ValueError`.
-8. `format_grounding_report(report)` returns three lines, with `Unsupported: none` when there are none:
-
-   ```
-   Answered: 3 of 4  Not found: 1
-   Supported: 1 of 2 (50.0%)  Judge errors: 1
-   Unsupported: r3
-   ```
-
-9. `python -m triage.evals.grounding --limit 6` answers the first 6 questions from `data/retrieval_cases.jsonl` with the keyword index (`--k`, default 3; `--min-score`, default 0.1), prints the report, then `Tokens: <in> in, <out> out over <calls> calls`. It creates the client with `LLMClient()`, because the test replaces `LLMClient` in this module.
