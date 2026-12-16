@@ -37,13 +37,22 @@ class AssessmentRun:
 
 def build_assessment_options(registry: ToolRegistry, settings: Settings) -> ClaudeAgentOptions:
     """Task 9's orchestrator options, plus an output_format built from CaseAssessment."""
-    raise NotImplementedError("Task 10: see TASKS.md")
-
+    options = build_orchestrator_options(registry, settings)
+    return dataclasses.replace(
+        options, output_format={"type": "json_schema", "schema": CaseAssessment.model_json_schema()}
+    )
 
 def read_assessment(messages: list[Any]) -> AssessmentRun:
     """The validated CaseAssessment, or why there isn't one, and every tool call except StructuredOutput."""
-    raise NotImplementedError("Task 10: see TASKS.md")
-
+    tool_calls = [
+        block.name 
+        for message in messages 
+        if isinstance(message, AssistantMessage)
+        for block in message.content
+        if isinstance(block, ToolUseBlock) and block.name != STRUCTURED_OUTPUT_TOOL
+    ]
+    assessment, error = read_structured(messages, CaseAssessment)
+    return AssessmentRun(assessment, error, tool_calls)
 
 async def assess_case(prompt: str, registry: ToolRegistry, settings: Settings) -> AssessmentRun:
-    raise NotImplementedError("Task 10: see TASKS.md")
+    return read_assessment(await runner.run(prompt, build_assessment_options(registry, settings)))
