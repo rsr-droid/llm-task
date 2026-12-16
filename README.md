@@ -6,7 +6,7 @@ This branch is a practice codebase in the style of the interview: an existing sk
 
 | Branch | What it is |
 |---|---|
-| `sdk` | This track: 19 tasks on the Agent SDK, from a first query to subagents, guardrails and evals, plus retrieval extras |
+| `sdk` | This track: 19 tasks on the Agent SDK, plus optional Tasks 0, 9b and 9c, from a first query to subagents, guardrails and evals, plus retrieval extras |
 | `sdk-solutions` | Worked solutions. Try a task before you look |
 | `level-1`, `level-2`, `level-3` | The earlier track, built mostly on the Messages API (`anthropic`), with SQL and retrieval extras. Useful for the foundations under the Agent SDK |
 
@@ -81,6 +81,7 @@ src/triage/
   bank.py            Accounts, transactions and the escalation log
   tools.py           The bank's tools and the tool registry
   prompts.py         Prompt templates; the templates are in prompts/
+  warmup.py          A basic agent with one tool you write (Task 0, optional warm-up)
   agent.py           Run a query and summarise it (Task 1)
   sdk_tools.py       The bank's tools served to the agent (Task 2)
   options.py         Options for a headless agent (Task 3), with hooks (Task 6)
@@ -88,8 +89,8 @@ src/triage/
   pipeline.py        Escalation rules in code (Task 5)
   hooks.py           Hooks (Task 6)
   permissions.py     A can_use_tool permission check (Task 7)
-  chat.py            A multi-turn conversation with ClaudeSDKClient (Task 8)
-  subagents.py       Subagents and the orchestrator (Task 9)
+  chat.py            A multi-turn conversation with ClaudeSDKClient (Task 8), with subagents (Task 9c)
+  subagents.py       Subagents and the orchestrator (Task 9), plus one of your own (Task 9b)
   assessment.py      Structured output from a tool-using agent (Task 10)
   debug_agent.py     A buggy agent to fix (Task 11, optional)
   embeddings.py      Voyage embeddings with a cache (Task 16)

@@ -34,6 +34,11 @@ Afterwards, answer the Task 9 follow-ups below and compare your code with the `s
 
 ## Follow-up questions by task
 
+**Task 0 (warm-up agent)**
+- Why does the tool return an error result for an unknown branch instead of raising?
+- What makes a good tool description? Why does it say when to use the tool?
+- What would change to serve this tool from a separate MCP server instead of in-process?
+
 **Task 1 (run and summarise)**
 - What's in a `ResultMessage` that you can't get from the assistant messages? (Turns, cost, whether the run failed, and the final result.)
 - Why treat a run with no `ResultMessage` as failed?
@@ -80,6 +85,16 @@ Afterwards, answer the Task 9 follow-ups below and compare your code with the `s
 - Why can't subagents escalate or start their own subagents?
 - How can you tell from the messages whether Claude delegated at all? (`Agent` tool calls, and messages with `parent_tool_use_id` set.)
 - Why give the subagents a cheaper model? When wouldn't you?
+
+**Task 9b (adding a subagent)**
+- How does the main agent choose between the fraud investigator and the disputes specialist? What would you change if it picked the wrong one?
+- How would you test the routing without the real model? And with it?
+- When would you merge two specialists back into one?
+
+**Task 9c (a conversation with subagents)**
+- On turn three, what does the subagent see, and what does the main agent remember?
+- Within one turn, how do you tell the main agent's messages from a subagent's?
+- Why pass the summarise function in, rather than writing a second chat class?
 
 **Task 10 (structured output from an agent)**
 - What's the `StructuredOutput` tool call in the stream, and why skip it in your logs?

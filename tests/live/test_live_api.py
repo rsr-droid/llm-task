@@ -29,6 +29,22 @@ def live_settings():
     return Settings.from_env()
 
 
+async def test_task00_warmup_agent_uses_its_tool(live_settings):
+    from claude_agent_sdk import AssistantMessage, ResultMessage, ToolUseBlock
+
+    from triage import runner
+    from triage.warmup import warmup_options
+
+    messages = await runner.run("When is the Edinburgh branch open on Saturday?", warmup_options(live_settings))
+    calls = [
+        b.name for m in messages if isinstance(m, AssistantMessage) for b in m.content if isinstance(b, ToolUseBlock)
+    ]
+    final = [m for m in messages if isinstance(m, ResultMessage)][-1]
+    assert "mcp__branches__get_opening_hours" in calls
+    assert final.is_error is False
+    assert "10" in final.result and "14" in final.result
+
+
 async def test_task01_a_plain_query(live_settings):
     from triage.agent import run_agent
 
@@ -106,6 +122,35 @@ async def test_task09_orchestrator_delegates_fraud(registry, live_settings):
     assert summary.is_error is False
     assert "fraud-investigator" in summary.delegations
     assert sdk_tool_name("get_recent_transactions") in summary.subagent_tool_calls
+    assert any(entry["agent"] == "fraud-investigator" for entry in subagent_log)
+
+
+async def test_task09b_orchestrator_delegates_a_disputed_fee(registry, live_settings):
+    from triage.subagents import run_orchestrator
+
+    summary = await run_orchestrator(
+        "Account: ACC-1005\nYou charged me a £15 overdraft fee on 3 December but I never went overdrawn. "
+        "Please have your disputes specialist look into it before you reply.",
+        registry,
+        live_settings,
+    )
+    assert summary.is_error is False
+    assert "disputes-specialist" in summary.delegations
+    assert "fraud-investigator" not in summary.delegations
+
+
+async def test_task09c_chat_delegates_on_a_later_turn(registry, live_settings):
+    from triage.chat import orchestrator_chat
+
+    subagent_log = []
+    async with orchestrator_chat(registry, live_settings, subagent_log=subagent_log) as chat:
+        first = await chat.send("Account: ACC-1001\nIs my card working at the moment?")
+        second = await chat.send(
+            "Also, there are two £899 payments to LUXEWATCH LTD that I didn't make. "
+            "Please have your fraud investigator check them."
+        )
+    assert first.is_error is False and second.is_error is False
+    assert "fraud-investigator" in second.delegations
     assert any(entry["agent"] == "fraud-investigator" for entry in subagent_log)
 
 
