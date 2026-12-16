@@ -32,18 +32,36 @@ class SdkChat:
         options: ClaudeAgentOptions | None = None,
         summarise: Callable[[list[Any]], Any] = summarise_run,
     ) -> None:
-        raise NotImplementedError("Task 8: see TASKS.md")
+        self.options = options if options is not None else build_options(registry, settings)
+        self.summarise = summarise
+        self.client = client if client is not None else ClaudeSDKClient(options=self.options)
+        self.turns: list[Any] = []
 
     async def __aenter__(self) -> "SdkChat":
-        raise NotImplementedError("Task 8: see TASKS.md")
+        await self.client.connect()
+        return self
 
     async def __aexit__(self, *exc_info: Any) -> None:
-        raise NotImplementedError("Task 8: see TASKS.md")
+        await self.client.disconnect()
 
     async def send(self, text: str, timeout: float | None = 120.0) -> Any:
         """Send one customer message and return the agent's reply for this turn."""
-        raise NotImplementedError("Task 8: see TASKS.md")
+        if not text.strip():
+            raise ValueError("Message must not be empty")
+        await self.client.query(text)
 
+        async def collect() -> list[Any]:
+            return [message async for message in self.client.receive_response()]
+
+        try:
+            messages = await asyncio.wait_for(collect(), timeout)
+        except asyncio.TimeoutError:
+            await self.client.interrupt()
+            raise TimeoutError(f"No reply within {timeout} seconds") from None
+        result = self.summarise(messages)
+        self.turns.append(result)
+        return result
+        
 
 def orchestrator_chat(
     registry: ToolRegistry,
@@ -53,4 +71,7 @@ def orchestrator_chat(
     client: Any = None,
 ) -> SdkChat:
     """A conversation with the orchestrator, so any turn can hand work to a subagent (Task 9c)."""
-    raise NotImplementedError("Task 9c: see TASKS.md")
+    # >>> TASK 9c
+    options = build_orchestrator_options(registry, settings, audit_log, subagent_log)
+    return SdkChat(registry, settings, client=client, options=options, summarise=summarise_orchestrator_run)
+    # <<< TASK 9c

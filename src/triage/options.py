@@ -33,5 +33,6 @@ def build_options(
         max_budget_usd=MAX_BUDGET_USD,
         system_prompt=render_prompt(prompt_name),
         model=settings.model,
+        hooks=build_hooks(audit_log if audit_log is not None else []),
     )
     return options

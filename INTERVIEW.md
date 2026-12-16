@@ -90,11 +90,13 @@ Afterwards, answer the Task 9 follow-ups below and compare your code with the `s
 - How does the main agent choose between the fraud investigator and the disputes specialist? What would you change if it picked the wrong one?
 - How would you test the routing without the real model? And with it?
 - When would you merge two specialists back into one?
+- Adding a subagent meant changing both `SUBAGENTS` and `orchestrator_system.txt`. How would you keep them from drifting apart? (Make `SUBAGENTS` the only list. Put a `$subagents` placeholder in the prompt and fill it with `render_prompt("orchestrator_system", subagents=...)`, using one line per spec built from its name and description. Or keep the prompt to general "when to delegate" rules, since the SDK already shows the main agent each `AgentDefinition`'s description through the `Agent` tool. Either way, add a test that every spec's name reaches the main agent.)
 
 **Task 9c (a conversation with subagents)**
 - On turn three, what does the subagent see, and what does the main agent remember?
 - Within one turn, how do you tell the main agent's messages from a subagent's?
 - Why pass the summarise function in, rather than writing a second chat class?
+- What does `summarise_orchestrator_run` miss? (A bank tool the orchestrator calls itself: it has no `parent_tool_use_id` and isn't `Agent`, so it lands in neither `delegations` nor `subagent_tool_calls`. It can happen because the bank tools stay in the orchestrator's `allowed_tools`. The Task 6 audit hook still logs it. Fix: keep `base.tool_calls` as a `tool_calls` field on `OrchestratorSummary`.)
 
 **Task 10 (structured output from an agent)**
 - What's the `StructuredOutput` tool call in the stream, and why skip it in your logs?
