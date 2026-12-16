@@ -49,6 +49,19 @@ SUBAGENTS = [
         tools=["lookup_account", "get_card_status"],
         max_turns=3,
     ),
+    # >>> TASK 9b [delete]
+    SubagentSpec(
+        name="disputes-specialist",
+        description=(
+            "Looks into a payment the customer recognises but disputes: a wrong amount, a duplicate charge, a fee "
+            "they think is wrong, or a refund that hasn't arrived. Not for payments the customer says they didn't "
+            "make; those go to the fraud investigator. Give it the account ID, the payment and what the customer said."
+        ),
+        prompt_name="subagent_disputes_specialist",
+        tools=["lookup_account", "get_recent_transactions"],
+        max_turns=3,
+    ),
+    # <<< TASK 9b
 ]
 
 

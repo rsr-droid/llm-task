@@ -23,6 +23,18 @@ For every task:
 
 ## Part 1: An agent on the Agent SDK
 
+### Task 0 (warm-up, optional): A basic agent from the docs
+
+File: `src/triage/warmup.py`. Tests: `test_task00_warmup.py`. Builds on: nothing. Follow the [quickstart](https://code.claude.com/docs/en/agent-sdk/quickstart) and the [custom tools guide](https://code.claude.com/docs/en/agent-sdk/custom-tools).
+
+Before the bank's agent, build the smallest useful agent the docs describe: one tool you write yourself, served in-process, and locked-down options. `BRANCH_HOURS` and `WARMUP_SYSTEM` are given.
+
+1. `make_opening_hours_tool()` returns a tool made with `@tool`: name `get_opening_hours`, a description that says when to use it (it must mention opening), and input schema `{"branch": str}`.
+2. Its handler looks the branch up in `BRANCH_HOURS`, ignoring case and surrounding spaces, and returns `{"content": [{"type": "text", "text": "<Branch>: <hours>"}]}` with the branch name in title case.
+3. An unknown branch returns the text `Unknown branch: <branch>. Known branches: Edinburgh, London, Manchester` (sorted, title case) with `"is_error": True`, instead of raising.
+4. `warmup_options(settings)` serves the tool from an MCP server named `branches`, allows only `mcp__branches__get_opening_hours`, and sets `tools=[]`, `permission_mode="dontAsk"`, `setting_sources=[]`, `max_turns=3`, `system_prompt=WARMUP_SYSTEM` and `model=settings.model`.
+5. `ask(question, settings)` runs the agent through `runner.run` and returns the last `ResultMessage`'s `result`. With no result, an error result or no text, raise `RuntimeError("The agent run failed")`.
+
 ### Task 1: Run a query and summarise what happened
 
 File: `src/triage/agent.py`. Tests: `test_task01_run_and_summarise.py`. Builds on: nothing; you can start here.
@@ -124,6 +136,7 @@ File: `src/triage/chat.py`. Tests: `test_task08_chat.py`. Builds on: Tasks 1 and
 3. `send(text, timeout=120.0)` sends the text with the client's `query`, collects every message from `receive_response()`, appends `summarise_run(messages)` to `self.turns` and returns it.
 4. A blank `text` raises `ValueError("Message must not be empty")` without sending anything.
 5. If the reply takes longer than `timeout` seconds, call `interrupt()` and raise `TimeoutError("No reply within <timeout> seconds")`. Nothing is added to `self.turns`.
+6. Leave the `options` and `summarise` parameters for Task 9c: use `build_options` and Task 1's `summarise_run` for now.
 
 ## Part 3: Subagents
 
@@ -142,6 +155,28 @@ File: `src/triage/subagents.py`. Tests: `test_task09_subagents.py`. Builds on: T
    - `hooks`: keep Task 6's and add a `SubagentStop` entry with the hook from requirement 2.
 4. `summarise_orchestrator_run(messages)` returns Task 1's fields plus `delegations` (the `subagent_type` of each main-agent `Agent` call; older SDK versions call the tool `Task`, so accept both) and `subagent_tool_calls` (tool names from messages with `parent_tool_use_id` set).
 5. `run_orchestrator(prompt, registry, settings, audit_log=None, subagent_log=None)` runs it through `runner.run` and returns the summary.
+
+### Task 9b (optional): Add a subagent of your own
+
+Files: `src/triage/subagents.py`, `src/triage/prompts/`. Tests: `test_task09b_add_subagent.py`. Builds on: Task 9.
+
+Customers also dispute payments they did make: a duplicate charge, a wrong amount, a fee, a refund that hasn't arrived. That's a different job from fraud, so give it its own specialist.
+
+1. Add a `SubagentSpec` named `disputes-specialist` to the end of `SUBAGENTS`, with tools `lookup_account` and `get_recent_transactions` and `max_turns=3`.
+2. Its description tells the main agent when to use it, and when not: payments the customer says they didn't make go to the fraud investigator.
+3. Write its prompt in `prompts/subagent_disputes_specialist.txt`, at least 30 words, and point the spec's `prompt_name` at it. Model it on the fraud investigator's: who it reports to, what to check, what to report, and what it can't do.
+4. Update `orchestrator_system.txt` so the main agent knows disputes can be delegated.
+5. Run the live test and check it delegates a disputed fee to the new specialist, not the fraud investigator.
+
+### Task 9c (optional): A conversation that can use subagents
+
+File: `src/triage/chat.py`. Tests: `test_task09c_chat_with_subagents.py`. Builds on: Tasks 8 and 9.
+
+Task 8's chat has tools but no subagents, and Task 9's orchestrator answers one message at a time. Combine them, so any turn of a conversation can hand work to a specialist.
+
+1. `SdkChat` uses the `options` it's given, if any, instead of `build_options`.
+2. Each turn's messages go through the `summarise` function it's given (Task 1's `summarise_run` by default).
+3. `orchestrator_chat(registry, settings, audit_log=None, subagent_log=None, client=None)` returns an `SdkChat` with Task 9's orchestrator options and `summarise_orchestrator_run`, so each turn reports its `delegations` and `subagent_tool_calls`.
 
 ### Task 10: Structured output from an agent that uses tools
 
