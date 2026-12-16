@@ -22,9 +22,22 @@ class JudgeOutput(BaseModel):
 
 def judge_options(settings: Settings) -> ClaudeAgentOptions:
     """No tools, nothing waiting for a human, the judge model, and output_format from JudgeOutput."""
-    raise NotImplementedError("Task 13: see TASKS.md")
-
+    return ClaudeAgentOptions(
+        tools=[],
+        allowed_tools=[],
+        permission_mode="dontAsk",
+        setting_sources=[],
+        max_turns=3,
+        model=settings.judge_model,
+        output_format={"type": "json_schema", "schema": JudgeOutput.model_json_schema()},
+    )
 
 async def judge_reply(message: str, reply: str, settings: Settings) -> JudgeVerdict:
     """Grade one reply against prompts/judge_rubric.txt. Bad judge output never raises: it sets error."""
-    raise NotImplementedError("Task 13: see TASKS.md")
+    prompt = render_prompt("judge_rubric", message=message, reply=reply)
+    output, error = read_structured(await runner.run(prompt, judge_options(settings)), JudgeOutput)
+    if output is None:
+        return JudgeVerdict(passed=False, score=0.0, reasons="", error=error)
+    return JudgeVerdict(passed=output.passed, score=output.score, reasons=output.reasons)
+
+
