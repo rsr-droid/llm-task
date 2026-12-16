@@ -14,15 +14,23 @@ SERVER_NAME = "bank"
 
 def sdk_tool_name(name: str) -> str:
     """The name Claude sees for one of our tools: mcp__<server>__<tool>."""
-    raise NotImplementedError("Task 2: see TASKS.md")
+    return f"mcp__{SERVER_NAME}__{name}"
 
 
 def build_sdk_tools(registry: ToolRegistry) -> list[SdkMcpTool[Any]]:
     """One Agent SDK tool per registry tool, in registry order."""
-    raise NotImplementedError("Task 2: see TASKS.md")
-
+    return [_wrap(registry.get(name)) for name in registry.names()]
 
 def _wrap(source: Tool) -> SdkMcpTool[Any]:
     """Wrap one registry tool: its result as JSON text, or its error message with is_error."""
 
-    raise NotImplementedError("Task 2: see TASKS.md")
+    @tool(source.name, source.description, source.input_schema)
+    async def handler(args: dict[str, Any]) -> dict[str, Any]:
+        try:
+            result = source.func(**args)
+        except Exception as error:
+            return {"content": [{"type": "text", "text": f"{str(error)}"}],"is_error": True}
+        return {"content": [{"type": "text", "text": json.dumps(result)}],"is_error": False}
+    
+    return handler
+

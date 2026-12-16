@@ -23,4 +23,15 @@ def build_options(
     prompt_name: str = "agent_system",
 ) -> ClaudeAgentOptions:
     """Only our tools, nothing waiting for a human, no settings files, and capped turns and spend."""
-    raise NotImplementedError("Task 3: see TASKS.md")
+    options = ClaudeAgentOptions(
+        mcp_servers={SERVER_NAME: create_sdk_mcp_server(name=SERVER_NAME, version="1.0.0", tools=build_sdk_tools(registry))},
+        tools=[],
+        allowed_tools=[sdk_tool_name(name) for name in registry.names()],
+        permission_mode='dontAsk',
+        setting_sources=[],
+        max_turns=MAX_TURNS,
+        max_budget_usd=MAX_BUDGET_USD,
+        system_prompt=render_prompt(prompt_name),
+        model=settings.model,
+    )
+    return options
