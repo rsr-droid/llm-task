@@ -1,0 +1,2412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent SDK Cheat Sheet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: a sticky contents sidebar on the left (a slide-out drawer on phones) and the reference itself on the right, in sections of cards that flow into two columns on wide screens. */
+:root {
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #eceff5;
+  --ink: #141922;
+  --muted: #566073;
+  --line: #d9dee7;
+  --accent: #2354c4;
+  --accent-soft: #e2eafb;
+  /* message roles: who wrote it */
+  --asst: #b04d18;  --asst-soft: #fbede4;
+  --user: #12765a;  --user-soft: #e0f2ea;
+  --res:  #6845c0;  --res-soft:  #eee8fa;
+  --sys:  #5a6475;  --sys-soft:  #e9edf2;
+  --warn: #9a5500;  --warn-soft: #fcf0db;
+  /* code */
+  --code-bg: #f6f8fb;
+  --code-ink: #1b2331;
+  --out-bg: #fdfdfe;
+  --cm: #6c7689;
+  --hl-kw: #7a3bd1;
+  --hl-str: #17803d;
+  --hl-num: #b25000;
+  --hl-lit: #b8336a;
+  --hl-fn: #1f5fbf;
+  --hl-built: #0a7b83;
+  --hl-meta: #9a5b00;
+  --scrim: rgba(12, 16, 24, 0.42);
+  --f-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1015; --surface: #151920; --surface-2: #1c212a; --ink: #e5e9f0; --muted: #98a2b3; --line: #29303b;
+    --accent: #86aaff; --accent-soft: #1a2640;
+    --asst: #f2a06e; --asst-soft: #362217;
+    --user: #62d0a8; --user-soft: #102d26;
+    --res: #b7a0ff; --res-soft: #251d3c;
+    --sys: #a6afbe; --sys-soft: #222730;
+    --warn: #f1b75e; --warn-soft: #30240e;
+    --code-bg: #10141a; --code-ink: #dce2eb; --out-bg: #13171e; --cm: #8390a4;
+    --hl-kw: #c6a6ff; --hl-str: #85dca0; --hl-num: #ffb27a; --hl-lit: #ff9ec0;
+    --hl-fn: #8db8ff; --hl-built: #6fd3dc; --hl-meta: #f0c27b;
+    --scrim: rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1015; --surface: #151920; --surface-2: #1c212a; --ink: #e5e9f0; --muted: #98a2b3; --line: #29303b;
+  --accent: #86aaff; --accent-soft: #1a2640;
+  --asst: #f2a06e; --asst-soft: #362217;
+  --user: #62d0a8; --user-soft: #102d26;
+  --res: #b7a0ff; --res-soft: #251d3c;
+  --sys: #a6afbe; --sys-soft: #222730;
+  --warn: #f1b75e; --warn-soft: #30240e;
+  --code-bg: #10141a; --code-ink: #dce2eb; --out-bg: #13171e; --cm: #8390a4;
+  --hl-kw: #c6a6ff; --hl-str: #85dca0; --hl-num: #ffb27a; --hl-lit: #ff9ec0;
+  --hl-fn: #8db8ff; --hl-built: #6fd3dc; --hl-meta: #f0c27b;
+  --scrim: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--f-body);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 40; background: var(--bg);
+}
+a { color: var(--accent); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+button { font: inherit; color: inherit; }
+
+/* ---------- page frame ---------- */
+.layout {
+  display: grid;
+  grid-template-columns: 272px minmax(0, 1fr);
+  gap: 40px;
+  max-width: 1580px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.content { min-width: 0; }
+
+/* ---------- sidebar ---------- */
+.side {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  height: calc(100vh - env(safe-area-inset-top, 0px));
+  height: calc(100dvh - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-block: 24px;
+  padding-right: 18px;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.side-title {
+  font-size: 11.5px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.close {
+  display: none;
+  border: 1px solid var(--line); background: var(--surface-2); border-radius: 7px;
+  font-size: 13px; padding: 3px 10px; cursor: pointer;
+}
+.search { position: relative; display: block; }
+.search input {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 7px 34px 7px 11px;
+}
+.search input::placeholder { color: var(--muted); }
+.search kbd {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  font-family: var(--f-mono); font-size: 11px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; background: var(--surface-2);
+}
+.count { font-size: 12.5px; color: var(--muted); margin-top: -4px; font-variant-numeric: tabular-nums; }
+
+.toc, .toc-sub { list-style: none; margin: 0; padding: 0; }
+.toc { display: grid; gap: 1px; }
+.toc-link {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 12px;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+.toc-link .n { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+.toc-link:hover { background: var(--surface-2); }
+.toc-sec.active > .toc-link { background: var(--accent-soft); color: var(--accent); }
+.toc-sec.active > .toc-link .n { color: var(--accent); }
+.chev {
+  width: 6px; height: 6px; justify-self: center;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted);
+  transform: rotate(-45deg); transition: transform .2s ease;
+}
+.toc-sec.open .chev { transform: rotate(45deg); }
+.toc-sub-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .22s ease; }
+.toc-sec.open > .toc-sub-wrap { grid-template-rows: 1fr; }
+.toc-sub { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear .22s; }
+.toc-sec.open .toc-sub { visibility: visible; transition-delay: 0s; }
+.toc-sub li:first-child a { margin-top: 2px; }
+.toc-sub li:last-child a { margin-bottom: 8px; }
+.toc-sub a {
+  display: block;
+  margin-left: 19px;
+  padding: 4px 8px 4px 12px;
+  border-left: 1.5px solid var(--line);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--muted);
+  text-decoration: none;
+}
+.toc-sub a:hover { color: var(--ink); }
+.toc-sub li.active a { color: var(--ink); border-left-color: var(--accent); font-weight: 500; }
+.side-foot { margin-top: auto; font-size: 12px; color: var(--muted); padding-top: 8px; }
+
+/* phone bar (hidden on wide screens) */
+.mbar { display: none; }
+.scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 45; }
+
+/* ---------- top of content ---------- */
+.masthead { padding-block: 28px 4px; }
+.masthead h1 {
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: clamp(30px, 4.2vw, 42px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+  text-wrap: balance;
+}
+.masthead .meta { color: var(--muted); font-size: 13.5px; margin: 0; max-width: 72ch; }
+.masthead .meta code { font-size: 12.5px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* ---------- sections ---------- */
+main { padding-block: 0 48px; }
+.sec { padding-top: 56px; scroll-margin-top: 8px; }
+.sec-head {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  column-gap: 4px;
+  margin-bottom: 18px;
+}
+.sec-num { font-family: var(--f-mono); font-size: 13px; color: var(--accent); padding-top: 8px; }
+.sec-head h2 {
+  font-family: var(--f-display);
+  font-weight: 650;
+  font-size: 27px;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  margin: 0;
+}
+.sec-head .say { grid-column: 2; grid-row: 2; margin: 10px 0 0; color: var(--ink); font-size: 16px; line-height: 1.55; max-width: 70ch; }
+.say b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+}
+.sec-head .doc { grid-column: 2; grid-row: 3; justify-self: start; margin-top: 6px; font-size: 13px; }
+
+/* one panel per section; each card is a row inside it */
+.entries {
+  container: entries / inline-size;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: clip;
+}
+.card {
+  padding: 24px 26px;
+  min-width: 0;
+  scroll-margin-top: 16px;
+  transition: background-color .5s ease;
+}
+.entries > .card:not([hidden]) ~ .card { border-top: 1px solid var(--line); }
+.card.flash { background: var(--accent-soft); transition: none; }
+.entry-text { min-width: 0; max-width: 68ch; }
+.card.has-table .entry-text { max-width: 940px; }
+.card.has-flow .entry-text { max-width: none; }
+.entry-code { min-width: 0; margin-top: 14px; }
+@container entries (min-width: 980px) {
+  .card.split {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    column-gap: 36px;
+    align-items: start;
+  }
+  .card.split .entry-code { margin-top: 0; }
+  .card.split .entry-text { position: sticky; top: 20px; }
+}
+.card h3 { font-size: 16.5px; font-weight: 600; margin: 0 0 8px; line-height: 1.3; text-wrap: balance; }
+.card p { margin: 0 0 10px; }
+.card p:last-child, .card ul:last-child, .card ol:last-child { margin-bottom: 0; }
+.card ul, .card ol { margin: 0 0 10px; padding-left: 20px; }
+.card li { margin-bottom: 4px; }
+.card li::marker { color: var(--muted); }
+.muted { color: var(--muted); }
+.small { font-size: 13.5px; }
+
+code {
+  font-family: var(--f-mono);
+  font-size: 0.86em;
+  background: var(--surface-2);
+  border-radius: 4px;
+  padding: 0.08em 0.3em;
+  overflow-wrap: anywhere;
+}
+.code { position: relative; margin: 0 0 10px; }
+.code:last-child { margin-bottom: 0; }
+pre {
+  margin: 0;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 12.4px;
+  line-height: 1.62;
+  tab-size: 4;
+}
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+.cm, .hljs-comment { color: var(--cm); font-style: italic; }
+.hljs-keyword { color: var(--hl-kw); font-weight: 500; }
+.hljs-string { color: var(--hl-str); }
+.hljs-number { color: var(--hl-num); }
+.hljs-literal, .hljs-variable.language_ { color: var(--hl-lit); }
+.hljs-title, .hljs-title.function_, .hljs-title.class_ { color: var(--hl-fn); }
+.hljs-built_in { color: var(--hl-built); }
+.hljs-meta { color: var(--hl-meta); }
+.hljs-subst { color: var(--code-ink); }
+.copy {
+  position: absolute; top: 6px; right: 6px;
+  font: 500 11.5px var(--f-body);
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 2px 8px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.code:hover .copy, .copy:focus-visible { opacity: 1; }
+@media (hover: none) { .copy { opacity: 1; } }
+
+/* worked examples under code blocks */
+.ex { margin: -2px 0 10px; }
+.ex:last-child { margin-bottom: 0; }
+.ex > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 4px;
+  margin: 0 -4px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.ex > summary::-webkit-details-marker { display: none; }
+.ex > summary::before {
+  content: "";
+  flex: none;
+  width: 6px; height: 6px;
+  border-right: 1.5px solid var(--accent); border-bottom: 1.5px solid var(--accent);
+  transform: translate(0, -2px) rotate(-45deg);
+  transition: transform .15s ease;
+}
+.ex[open] > summary::before { transform: translate(0, -3px) rotate(45deg); }
+.ex > summary:hover { background: var(--surface-2); }
+.ex-sum { color: var(--accent); font-weight: 600; flex: none; }
+.ex-note { color: var(--muted); }
+.ex-body { display: grid; gap: 10px; padding: 6px 0 4px; }
+.ex-pane { min-width: 0; }
+.ex-help { margin: 0; font-size: 12.5px; color: var(--muted); }
+.ex-pane .code { margin: 0; }
+.ex-label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted);
+}
+pre.ex-out {
+  background: var(--out-bg);
+  border-style: dashed;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+pre.ex-out .hljs-meta { color: var(--muted); font-weight: 500; }
+.ex-toggle {
+  border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+  font-size: 13px; font-weight: 500; padding: 6px 10px; cursor: pointer; text-align: left; color: var(--ink);
+}
+.ex-toggle:hover { background: var(--surface-2); }
+
+/* tables */
+.tbl { overflow-x: auto; margin: 0 0 10px; }
+.tbl:last-child { margin-bottom: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 13.8px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); }
+th { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; }
+td.w { white-space: normal; }
+
+/* role tags */
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+.dot.a { background: var(--asst); } .dot.u { background: var(--user); } .dot.r { background: var(--res); } .dot.s { background: var(--sys); }
+.tag { display: inline-block; font-family: var(--f-mono); font-size: 12px; font-weight: 500; padding: 1px 7px; border-radius: 5px; white-space: nowrap; }
+.tag.a { color: var(--asst); background: var(--asst-soft); }
+.tag.u { color: var(--user); background: var(--user-soft); }
+.tag.r { color: var(--res);  background: var(--res-soft); }
+.tag.s { color: var(--sys);  background: var(--sys-soft); }
+
+/* the run timeline */
+.flow { list-style: none; margin: 0; padding: 0; display: grid; }
+.flow li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) minmax(0, 0.8fr);
+  gap: 4px 16px;
+  align-items: start;
+  padding: 9px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 13.8px;
+}
+.flow li:last-child { border-bottom: 0; }
+.flow li.sub { padding-left: 26px; position: relative; grid-template-columns: 144px minmax(0, 1fr) minmax(0, 0.8fr); }
+.flow li.sub::before { content: ""; position: absolute; left: 9px; top: 0; bottom: 0; border-left: 2px solid var(--line); }
+.flow .what code { font-size: 12.3px; }
+.flow .why { color: var(--muted); }
+.flow .sublabel { font-family: var(--f-mono); font-size: 11.5px; color: var(--muted); display: block; margin-top: 3px; }
+
+.callout { border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: 0 8px 8px 0; padding: 9px 12px; font-size: 13.8px; margin: 0 0 10px; }
+.callout:last-child { margin-bottom: 0; }
+.callout b { color: var(--warn); }
+
+.steps { counter-reset: s; list-style: none; padding-left: 0 !important; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 26px 1fr; gap: 8px; }
+.steps li::before {
+  content: counter(s);
+  font-family: var(--f-mono); font-size: 12px; font-weight: 500;
+  width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: var(--surface-2); color: var(--ink);
+  margin-top: 1px;
+}
+
+#empty { padding: 40px 0; color: var(--muted); }
+footer { color: var(--muted); font-size: 13px; padding-block: 0 40px; }
+
+/* ---------- narrow screens: the sidebar becomes a drawer ---------- */
+@media (max-width: 1023px) {
+  .layout { display: block; }
+  .side {
+    position: fixed;
+    top: 0; bottom: 0; left: 0;
+    z-index: 50;
+    width: min(330px, 88vw);
+    height: auto;
+    background: var(--surface);
+    border-right: 1px solid var(--line);
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: 16px;
+    transform: translateX(-102%);
+    transition: transform .22s ease;
+  }
+  .side.show { transform: none; box-shadow: 0 12px 48px rgba(0, 0, 0, .28); }
+  .close { display: inline-block; }
+  .mbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 30;
+    margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+    margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+    padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .mbar button {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid var(--line); background: var(--surface); border-radius: 8px;
+    font-size: 14px; font-weight: 500; padding: 6px 12px; cursor: pointer; flex: none;
+  }
+  .burger, .burger::before, .burger::after { display: block; width: 14px; height: 1.5px; background: currentColor; border-radius: 1px; }
+  .burger { position: relative; }
+  .burger::before, .burger::after { content: ""; position: absolute; left: 0; }
+  .burger::before { top: -4.5px; } .burger::after { top: 4.5px; }
+  .mcur { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .sec { scroll-margin-top: 56px; }
+  .card { scroll-margin-top: 64px; }
+  .card.split .entry-text { top: 72px; }
+  body.lock { overflow: hidden; }
+}
+@media (max-width: 700px) {
+  .flow li, .flow li.sub { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .sec-head { grid-template-columns: 30px minmax(0, 1fr); }
+  .sec-head h2 { font-size: 23px; }
+  .card { padding: 20px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .toc-sub-wrap, .chev, .side, .card { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="side" id="side" aria-label="Contents">
+    <div class="side-head">
+      <span class="side-title">Contents</span>
+      <button type="button" class="close" id="close">Close</button>
+    </div>
+    <label class="search">
+      <span hidden>Filter the cheat sheet</span>
+      <input id="q" type="search" placeholder="Filter: hook, deny, input…" autocomplete="off" spellcheck="false">
+      <kbd aria-hidden="true">/</kbd>
+    </label>
+    <span class="count" id="count" aria-live="polite" hidden></span>
+    <button type="button" class="ex-toggle" id="extoggle" aria-pressed="false">Open all examples</button>
+    <nav id="toc"></nav>
+    <p class="side-foot">claude-agent-sdk 0.2.190 · checked 16 Dec 2026</p>
+  </aside>
+
+  <div class="content">
+    <div class="mbar">
+      <button type="button" id="open" aria-controls="side" aria-expanded="false"><span class="burger" aria-hidden="true"></span>Contents</button>
+      <span class="mcur" id="mcur"></span>
+    </div>
+
+    <header class="masthead" id="top">
+      <h1>Agent SDK Cheat Sheet</h1>
+      <p class="meta">Python <code>claude-agent-sdk</code> 0.2.190. Every field and signature here was checked against the installed package and the docs on 16 Dec 2026. When they disagree, the installed package wins.</p>
+      <div class="legend" aria-label="Colour key">
+        <span><i class="dot a"></i>Claude wrote it (AssistantMessage)</span>
+        <span><i class="dot u"></i>Sent back to Claude (UserMessage)</span>
+        <span><i class="dot r"></i>End of run (ResultMessage)</span>
+        <span><i class="dot s"></i>Setup info (SystemMessage)</span>
+      </div>
+    </header>
+
+    <main>
+
+<!-- ===================== 1. A RUN ===================== -->
+<section class="sec" id="run">
+  <div class="sec-head">
+    <span class="sec-num">01</span>
+    <h2>What a run looks like</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/python" target="_blank" rel="noopener">Python reference ↗</a>
+    <p class="say"><b>In one line:</b> Claude's turns come back as AssistantMessage. Everything sent back to Claude (tool results, a subagent's report) is a UserMessage. One ResultMessage ends the run.</p>
+  </div>
+  <div class="entries">
+    <article class="card solo has-flow" data-k="timeline flow order run messages user assistant result system">
+      <div class="entry-text">
+        <h3>The messages from one run, in order</h3>
+        <p class="muted small">A customer asks why their card is frozen. The main agent looks up the account, hands the card check to a subagent, then replies.</p>
+        <ol class="flow">
+        <li>
+          <span><span class="tag s">SystemMessage</span></span>
+          <span class="what"><code>subtype="init"</code></span>
+          <span class="why">The start of the run. <code>data</code> lists the tools and model.</span>
+        </li>
+        <li>
+          <span><span class="tag a">AssistantMessage</span></span>
+          <span class="what"><code>TextBlock("Let me check your account.")</code><br><code>ToolUseBlock(name="mcp__bank__lookup_account", input={"account_id": "ACC-1002"})</code></span>
+          <span class="why">Claude picks the tool and fills in its arguments.</span>
+        </li>
+        <li>
+          <span><span class="tag u">UserMessage</span></span>
+          <span class="what"><code>ToolResultBlock(tool_use_id=…, content=…, is_error=False)</code></span>
+          <span class="why">What your tool returned, sent back to Claude.</span>
+        </li>
+        <li>
+          <span><span class="tag a">AssistantMessage</span></span>
+          <span class="what"><code>ToolUseBlock(id="toolu_123", name="Agent", input={"subagent_type": "card-specialist", "prompt": "…"})</code></span>
+          <span class="why">The main agent hands work to a subagent.</span>
+        </li>
+        <li class="sub">
+          <span><span class="tag a">AssistantMessage</span><span class="sublabel">parent_tool_use_id="toolu_123"</span></span>
+          <span class="what"><code>ToolUseBlock(name="mcp__bank__get_card_status", …)</code></span>
+          <span class="why">The subagent at work. Its messages carry the Agent call's id.</span>
+        </li>
+        <li class="sub">
+          <span><span class="tag u">UserMessage</span><span class="sublabel">parent_tool_use_id="toolu_123"</span></span>
+          <span class="what"><code>ToolResultBlock(…)</code></span>
+          <span class="why">The subagent's tool result.</span>
+        </li>
+        <li>
+          <span><span class="tag u">UserMessage</span></span>
+          <span class="what"><code>ToolResultBlock(tool_use_id="toolu_123", content="Card is frozen after…")</code></span>
+          <span class="why">Only the subagent's final report comes back to the main agent.</span>
+        </li>
+        <li>
+          <span><span class="tag a">AssistantMessage</span></span>
+          <span class="what"><code>TextBlock("Your card is frozen because…")</code></span>
+          <span class="why">The main agent's reply to the customer.</span>
+        </li>
+        <li>
+          <span><span class="tag r">ResultMessage</span></span>
+          <span class="what"><code>result="Your card is frozen because…"</code>, <code>num_turns</code>, <code>total_cost_usd</code>, <code>is_error</code></span>
+          <span class="why">Exactly one per run. <code>result</code> is the final answer only.</span>
+        </li>
+      </ol>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="where find lookup final answer input arguments tool result delegated cost blocked">
+      <div class="entry-text">
+        <h3>Where do I find…?</h3>
+        <div class="tbl"><table>
+        <thead><tr><th>I want</th><th>Look at</th></tr></thead>
+        <tbody>
+          <tr><td>The final answer</td><td class="w"><code>ResultMessage.result</code>. If it's <code>None</code>, the main agent's last <code>TextBlock</code>.</td></tr>
+          <tr><td>Which tools were called</td><td class="w"><code>ToolUseBlock.name</code> in each AssistantMessage</td></tr>
+          <tr><td>What a tool was called with</td><td class="w"><code>ToolUseBlock.input["&lt;param&gt;"]</code>. The keys are the tool's schema fields.</td></tr>
+          <tr><td>What a tool returned</td><td class="w"><code>ToolResultBlock.content</code> and <code>.is_error</code>, in a UserMessage</td></tr>
+          <tr><td>Who was delegated to</td><td class="w">A <code>ToolUseBlock</code> named <code>"Agent"</code> (older: <code>"Task"</code>), then <code>.input["subagent_type"]</code></td></tr>
+          <tr><td>Did a subagent write this?</td><td class="w"><code>message.parent_tool_use_id</code> is set. <code>None</code> means the main agent.</td></tr>
+          <tr><td>Which delegation it's from</td><td class="w"><code>parent_tool_use_id</code> equals that Agent call's <code>ToolUseBlock.id</code></td></tr>
+          <tr><td>Structured JSON</td><td class="w"><code>ResultMessage.structured_output</code></td></tr>
+          <tr><td>Cost, turns, failure</td><td class="w"><code>ResultMessage.total_cost_usd</code>, <code>.num_turns</code>, <code>.is_error</code>, <code>.subtype</code></td></tr>
+          <tr><td>Calls that were blocked</td><td class="w"><code>ResultMessage.permission_denials</code></td></tr>
+          <tr><td>Tools available this run</td><td class="w">The <code>SystemMessage</code> with <code>subtype="init"</code>, then <code>.data["tools"]</code></td></tr>
+        </tbody>
+      </table></div>
+      </div>
+    </article>
+    <article class="card solo" data-k="user role not claude why tool results usermessage assistant">
+      <div class="entry-text">
+        <h3>Why are tool results "user" messages?</h3>
+        <p>A conversation with Claude has two sides: Claude, and everything else. "User" means <b>not Claude</b>, not a person.</p>
+        <ul>
+        <li><span class="tag a">AssistantMessage</span> what Claude did: text, tool calls, thinking.</li>
+        <li><span class="tag u">UserMessage</span> what happened as a result: tool results, the task a subagent was given, a subagent's report.</li>
+      </ul>
+        <p class="small muted">So a ToolUseBlock (Claude asking) is always answered by a ToolResultBlock (the reply) with the same id in <code>tool_use_id</code>.</p>
+        <p class="small"><b>When you'd read UserMessages:</b> to see a tool's error text or a denial message, to check the reply matches what the tools really returned, or to count tool errors across runs.</p>
+      </div>
+    </article>
+    <article class="card solo" data-k="resultmessage final answer only last one result">
+      <div class="entry-text">
+        <h3>ResultMessage holds the last answer, not every answer</h3>
+        <p>If Claude says "Let me check your account", calls a tool, then says "Your card is frozen…", <code>result</code> is only the second one. The first is only in its AssistantMessage.</p>
+        <p>It has no per-tool results either. Those are only in the UserMessages. The one exception is <code>permission_denials</code>, which lists blocked calls.</p>
+        <p>With <code>ClaudeSDKClient</code>, you get one ResultMessage per <code>query()</code>, so it's that turn's answer, not the whole conversation's.</p>
+      </div>
+    </article>
+    <article class="card split" data-k="last text fallback parent_tool_use_id texts join summarise">
+      <div class="entry-text">
+        <h3>The "main agent's last text" loop</h3>
+        <ul class="small">
+        <li><code>if texts</code> skips messages that are only tool calls, so they don't wipe <code>last_text</code> back to <code>""</code>.</li>
+        <li><code>not parent_tool_use_id</code> skips subagent text. That's a report to the main agent, not the customer reply.</li>
+        <li><code>"".join</code> because one message can hold more than one TextBlock.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>last_text = ""
+for message in messages:
+    if not isinstance(message, AssistantMessage):
+        continue
+    texts = [block.text for block in message.content
+             if isinstance(block, TextBlock)]
+    if texts and not message.parent_tool_use_id:
+        last_text = "".join(texts)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The tool call doesn&#x27;t wipe last_text, and the subagent&#x27;s text is skipped.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">messages = [
+    text(&quot;Let me check your account.&quot;),
+    tool_call(&quot;mcp__bank__lookup_account&quot;, account_id=&quot;ACC-1002&quot;),
+    text(&quot;Two payments look suspicious.&quot;, parent=&quot;toolu_1&quot;),
+    text(&quot;Your card is frozen after two unusual payments.&quot;),
+]</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; last_text
+&#x27;Your card is frozen after two unusual payments.&#x27;</code></pre></div><p class="ex-help"><code>text()</code>, <code>tool_call()</code> and <code>result()</code> build fake messages. They come from <code>tests/fake_sdk.py</code>.</p></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="sample run build fake messages usermessage toolresultblock systemmessage test">
+      <div class="entry-text">
+        <h3>A sample run to practise on</h3>
+        <p>The run from the timeline above, plus one tool error. The loops below all use it. Building messages by hand like this is also how you test code that reads a run, without calling Claude.</p>
+        <ul class="small">
+        <li><code>tool_result()</code> and <code>parts()</code> are small helpers defined here. <code>text()</code>, <code>tool_call()</code> and <code>result()</code> come from <code>tests/fake_sdk.py</code>.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>from claude_agent_sdk import (SystemMessage, UserMessage,
+                              ToolResultBlock)
+from tests.fake_sdk import text, tool_call, result
+
+def tool_result(tool_id, content, is_error=False, parent=None):
+    block = ToolResultBlock(tool_use_id=tool_id,
+                            content=content, is_error=is_error)
+    return UserMessage(content=[block],
+                       parent_tool_use_id=parent)
+
+def parts(s):
+    return [{"type": "text", "text": s}]
+
+messages = [
+    SystemMessage(subtype="init", data={
+        "model": "claude-haiku-5-5",
+        "tools": ["Agent", "mcp__bank__lookup_account",
+                  "mcp__bank__get_card_status",
+                  "mcp__bank__get_recent_transactions"]}),
+    text("Let me check your account."),
+    tool_call("mcp__bank__lookup_account", tool_id="t1",
+              account_id="ACC-1002"),
+    tool_result("t1", parts('{"name": "Tom Okafor", '
+                            '"plan": "Premier Current"}')),
+    tool_call("Agent", tool_id="t2",
+              subagent_type="card-specialist",
+              prompt="ACC-1002: why is the card frozen?"),
+    tool_call("mcp__bank__get_card_status", tool_id="t3",
+              parent="t2", account_id="ACC-1002"),
+    tool_result("t3", parts('{"card_last4": "1177", '
+                            '"card_status": "frozen"}'),
+                parent="t2"),
+    text("Card 1177 is frozen.", parent="t2"),
+    tool_result("t2", "Card 1177 is frozen."),
+    tool_call("mcp__bank__get_recent_transactions",
+              tool_id="t4", account_id="ACC-1002", limit=50),
+    tool_result("t4", "limit must be between 1 and 20",
+                is_error=True),
+    text("Your card ending 1177 is frozen."),
+    result("Your card ending 1177 is frozen.", num_turns=5,
+           cost=0.012),
+]</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The message types in the run, in order.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; len(messages)
+13
+&gt;&gt;&gt; [type(message).__name__ for message in messages]
+[
+    &#x27;SystemMessage&#x27;,
+    &#x27;AssistantMessage&#x27;,
+    &#x27;AssistantMessage&#x27;,
+    &#x27;UserMessage&#x27;,
+    &#x27;AssistantMessage&#x27;,
+    &#x27;AssistantMessage&#x27;,
+    &#x27;UserMessage&#x27;,
+    &#x27;AssistantMessage&#x27;,
+    &#x27;UserMessage&#x27;,
+    &#x27;AssistantMessage&#x27;,
+    &#x27;UserMessage&#x27;,
+    &#x27;AssistantMessage&#x27;,
+    &#x27;ResultMessage&#x27;,
+]</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="walk loop every block dispatch isinstance print all types">
+      <div class="entry-text">
+        <h3>Walk a run, block by block</h3>
+        <p>One loop that handles every message type, then every block type inside it. Start from this when you need something new out of a run.</p>
+        <ul class="small">
+        <li>Check the message type first, then the block type.</li>
+        <li>Text and tool calls are in AssistantMessages. Tool results are in UserMessages.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>for message in messages:
+    if isinstance(message, SystemMessage):
+        print("system", message.subtype)
+    elif isinstance(message, AssistantMessage):
+        for block in message.content:
+            if isinstance(block, TextBlock):
+                print("said  ", block.text)
+            elif isinstance(block, ToolUseBlock):
+                print("called", block.name, block.input)
+    elif isinstance(message, UserMessage):
+        for block in message.content:
+            if isinstance(block, ToolResultBlock):
+                print("got   ", block.content)
+    elif isinstance(message, ResultMessage):
+        print("result", message.result)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Printed for the sample run. Tool result content comes in two shapes here.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">system init
+said   Let me check your account.
+called mcp__bank__lookup_account {&#x27;account_id&#x27;: &#x27;ACC-1002&#x27;}
+got    [{&#x27;type&#x27;: &#x27;text&#x27;, &#x27;text&#x27;: &#x27;{&quot;name&quot;: &quot;Tom Okafor&quot;, &quot;plan&quot;: &quot;Premier Current&quot;}&#x27;}]
+called Agent {&#x27;subagent_type&#x27;: &#x27;card-specialist&#x27;, &#x27;prompt&#x27;: &#x27;ACC-1002: why is the card frozen?&#x27;}
+called mcp__bank__get_card_status {&#x27;account_id&#x27;: &#x27;ACC-1002&#x27;}
+got    [{&#x27;type&#x27;: &#x27;text&#x27;, &#x27;text&#x27;: &#x27;{&quot;card_last4&quot;: &quot;1177&quot;, &quot;card_status&quot;: &quot;frozen&quot;}&#x27;}]
+said   Card 1177 is frozen.
+got    Card 1177 is frozen.
+called mcp__bank__get_recent_transactions {&#x27;account_id&#x27;: &#x27;ACC-1002&#x27;, &#x27;limit&#x27;: 50}
+got    limit must be between 1 and 20
+said   Your card ending 1177 is frozen.
+result Your card ending 1177 is frozen.</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="pair tool_use_id tool result call id dict lookup failed">
+      <div class="entry-text">
+        <h3>Pair each tool call with its result</h3>
+        <p>A ToolResultBlock only has the call's id. Save each call's name by its id, then look the name up when the result arrives.</p>
+        <ul class="small">
+        <li>A call always comes before its result, so one loop is enough.</li>
+        <li>Save the whole block instead of <code>block.name</code> if you need its input too.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>calls = {}    # tool call id -&gt; tool name
+pairs = []
+for message in messages:
+    if isinstance(message, AssistantMessage):
+        for block in message.content:
+            if isinstance(block, ToolUseBlock):
+                calls[block.id] = block.name
+    elif isinstance(message, UserMessage):
+        for block in message.content:
+            if isinstance(block, ToolResultBlock):
+                name = calls[block.tool_use_id]
+                pairs.append((name, block.is_error))</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Every call, matched to whether its result was an error.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; pairs
+[
+    (&#x27;mcp__bank__lookup_account&#x27;, False),
+    (&#x27;mcp__bank__get_card_status&#x27;, False),
+    (&#x27;Agent&#x27;, False),
+    (&#x27;mcp__bank__get_recent_transactions&#x27;, True),
+]
+&gt;&gt;&gt; [name for name, failed in pairs if failed]
+[&#x27;mcp__bank__get_recent_transactions&#x27;]</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="subagent group parent_tool_use_id agent call id work which did what">
+      <div class="entry-text">
+        <h3>Which subagent did what</h3>
+        <p><code>parent_tool_use_id</code> is the id of the Agent call that started the subagent. Save each Agent call's subagent name by its id, then group the subagents' tool calls under that name.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>agent_names = {}   # Agent call id -&gt; subagent name
+work = {}          # subagent name -&gt; tools it called
+for message in messages:
+    if not isinstance(message, AssistantMessage):
+        continue
+    for block in message.content:
+        if not isinstance(block, ToolUseBlock):
+            continue
+        if block.name in ("Agent", "Task"):
+            subagent = block.input.get("subagent_type", "")
+            agent_names[block.id] = subagent
+        elif message.parent_tool_use_id:
+            name = agent_names[message.parent_tool_use_id]
+            if name not in work:
+                work[name] = []
+            work[name].append(block.name)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The main agent&#x27;s own calls don&#x27;t count as any subagent&#x27;s work.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; agent_names
+{&#x27;t2&#x27;: &#x27;card-specialist&#x27;}
+&gt;&gt;&gt; work
+{&#x27;card-specialist&#x27;: [&#x27;mcp__bank__get_card_status&#x27;]}</code></pre></div></div></details>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 2. FIELDS ===================== -->
+<section class="sec" id="messages">
+  <div class="sec-head">
+    <span class="sec-num">02</span>
+    <h2>Message and block fields</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/python" target="_blank" rel="noopener">Python reference ↗</a>
+    <p class="say"><b>In one line:</b> Use <code>isinstance</code> to find out what kind of message or block you have, then read that kind's fields. <code>name</code> says which tool, <code>input</code> says what it was called with.</p>
+  </div>
+  <div class="entries">
+    <article class="card solo has-table" data-k="message fields assistantmessage usermessage resultmessage systemmessage">
+      <div class="entry-text">
+        <h3>Messages</h3>
+        <div class="tbl"><table>
+        <thead><tr><th>Type</th><th>Fields you'll use</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag a">AssistantMessage</span></td><td class="w"><code>content</code> (blocks), <code>parent_tool_use_id</code>, <code>model</code>, <code>usage</code>, <code>stop_reason</code>, <code>error</code></td></tr>
+          <tr><td><span class="tag u">UserMessage</span></td><td class="w"><code>content</code> (a string or blocks), <code>parent_tool_use_id</code>, <code>tool_use_result</code></td></tr>
+          <tr><td><span class="tag r">ResultMessage</span></td><td class="w"><code>result</code>, <code>structured_output</code>, <code>is_error</code>, <code>subtype</code>, <code>num_turns</code>, <code>total_cost_usd</code>, <code>usage</code>, <code>permission_denials</code>, <code>errors</code>, <code>session_id</code></td></tr>
+          <tr><td><span class="tag s">SystemMessage</span></td><td class="w"><code>subtype</code>, <code>data</code></td></tr>
+        </tbody>
+      </table></div>
+        <p class="small muted">Also on AssistantMessage, and rarely needed: <code>message_id</code>, <code>session_id</code>, <code>uuid</code>. <code>stop_reason</code> is <code>"tool_use"</code> when Claude is calling a tool and <code>"end_turn"</code> when it's finished.</p>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="blocks textblock tooluseblock toolresultblock thinkingblock fields input name id">
+      <div class="entry-text">
+        <h3>Blocks (inside <code>content</code>)</h3>
+        <div class="tbl"><table>
+        <thead><tr><th>Block</th><th>Fields</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>TextBlock</code></td><td><code>text</code></td><td class="w">Something Claude said</td></tr>
+          <tr><td><code>ToolUseBlock</code></td><td><code>id</code>, <code>name</code>, <code>input</code></td><td class="w">A tool call: which tool, and its arguments as a dict</td></tr>
+          <tr><td><code>ToolResultBlock</code></td><td><code>tool_use_id</code>, <code>content</code>, <code>is_error</code></td><td class="w">What a tool returned, and which call it answers</td></tr>
+          <tr><td><code>ThinkingBlock</code></td><td><code>thinking</code>, <code>signature</code></td><td class="w">Claude's reasoning, when thinking is on</td></tr>
+        </tbody>
+      </table></div>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="subtype success error_max_turns error_max_budget_usd error_during_execution error_max_structured_output_retries">
+      <div class="entry-text">
+        <h3>ResultMessage <code>subtype</code></h3>
+        <div class="tbl"><table>
+        <tbody>
+          <tr><td><code>"success"</code></td><td class="w">Finished normally. Still check <code>is_error</code>.</td></tr>
+          <tr><td><code>"error_max_turns"</code></td><td class="w">Hit <code>max_turns</code></td></tr>
+          <tr><td><code>"error_max_budget_usd"</code></td><td class="w">Hit <code>max_budget_usd</code></td></tr>
+          <tr><td><code>"error_during_execution"</code></td><td class="w">Something broke during the run</td></tr>
+          <tr><td><code>"error_max_structured_output_retries"</code></td><td class="w">Couldn't produce JSON that matched your schema</td></tr>
+        </tbody>
+      </table></div>
+      </div>
+    </article>
+    <article class="card split" data-k="check fields yourself dataclasses inspect signature how do i know">
+      <div class="entry-text">
+        <h3>Check any type yourself</h3>
+        <p>The installed package is always right for your version.</p>
+        <p class="small">Other quick ways: see how the tests build fake messages in <code>tests/fake_sdk.py</code>, or print a real run (see <a href="#debugging">Debugging</a>).</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code><span class="cm"># in a python shell, inside the venv</span>
+import dataclasses, inspect, claude_agent_sdk as s
+[f.name for f in dataclasses.fields(s.ToolUseBlock)]
+inspect.signature(s.AgentDefinition)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Real output from your venv.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; [f.name for f in dataclasses.fields(s.ToolUseBlock)]
+[&#x27;id&#x27;, &#x27;name&#x27;, &#x27;input&#x27;]
+&gt;&gt;&gt; inspect.signature(s.AgentDefinition)
+&lt;Signature (
+    description: str,
+    prompt: str,
+    tools: list[str] | None = None,
+    disallowedTools: list[str] | None = None,
+    model: str | None = None,
+    skills: list[str] | None = None,
+    memory: Optional[Literal[&#x27;user&#x27;, &#x27;project&#x27;, &#x27;local&#x27;]] = None,
+    mcpServers: list[str | dict[str, Any]] | None = None,
+    initialPrompt: str | None = None,
+    maxTurns: int | None = None,
+    background: bool | None = None,
+    effort: Union[Literal[&#x27;low&#x27;, &#x27;medium&#x27;, &#x27;high&#x27;, &#x27;xhigh&#x27;, &#x27;max&#x27;], int, NoneType] = None,
+    permissionMode: Optional[Literal[&#x27;default&#x27;, &#x27;acceptEdits&#x27;, &#x27;plan&#x27;, &#x27;bypassPermissions&#x27;, &#x27;dontAsk&#x27;, &#x27;auto&#x27;]] = None,
+)&gt;</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="collect tool calls comprehension one field names accounts input">
+      <div class="entry-text">
+        <h3>Collect the tool calls, then ask questions</h3>
+        <p>One loop pulls out every ToolUseBlock. After that, each question is a short list comprehension.</p>
+        <ul class="small">
+        <li>The same loop works for any block type: change <code>AssistantMessage</code> and <code>ToolUseBlock</code>.</li>
+        <li>Tool results are in UserMessages, as <code>ToolResultBlock</code>.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>tool_calls = []
+for message in messages:
+    if not isinstance(message, AssistantMessage):
+        continue
+    for block in message.content:
+        if isinstance(block, ToolUseBlock):
+            tool_calls.append(block)
+
+names = [block.name for block in tool_calls]
+accounts = [block.input["account_id"] for block in tool_calls
+            if "account_id" in block.input]</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Run on the sample run.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; len(tool_calls)
+4
+&gt;&gt;&gt; names
+[
+    &#x27;mcp__bank__lookup_account&#x27;,
+    &#x27;Agent&#x27;,
+    &#x27;mcp__bank__get_card_status&#x27;,
+    &#x27;mcp__bank__get_recent_transactions&#x27;,
+]
+&gt;&gt;&gt; accounts
+[&#x27;ACC-1002&#x27;, &#x27;ACC-1002&#x27;, &#x27;ACC-1002&#x27;]</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="toolresultblock content str list parts json loads text read result">
+      <div class="entry-text">
+        <h3>Read a tool result's text</h3>
+        <p><code>ToolResultBlock.content</code> can be a string, a list of parts like <code>[{"type": "text", "text": …}]</code>, or <code>None</code>. Handle all three.</p>
+        <ul class="small">
+        <li>Our bank tools return JSON text, so follow with <code>json.loads(result_text(block))</code>.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>def result_text(block):
+    if block.content is None:
+        return ""
+    if isinstance(block.content, str):
+        return block.content
+    texts = [part["text"] for part in block.content
+             if part["type"] == "text"]
+    return "".join(texts)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">t1 came back as a list of parts, t4 as a plain string.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">results = {}
+for message in messages:
+    if isinstance(message, UserMessage):
+        for block in message.content:
+            if isinstance(block, ToolResultBlock):
+                results[block.tool_use_id] = block</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; results[&quot;t1&quot;].content
+[
+    {
+        &#x27;type&#x27;: &#x27;text&#x27;,
+        &#x27;text&#x27;: &#x27;{&quot;name&quot;: &quot;Tom Okafor&quot;, &quot;plan&quot;: &quot;Premier Current&quot;}&#x27;,
+    },
+]
+&gt;&gt;&gt; result_text(results[&quot;t1&quot;])
+&#x27;{&quot;name&quot;: &quot;Tom Okafor&quot;, &quot;plan&quot;: &quot;Premier Current&quot;}&#x27;
+&gt;&gt;&gt; json.loads(result_text(results[&quot;t3&quot;]))[&quot;card_status&quot;]
+&#x27;frozen&#x27;
+&gt;&gt;&gt; result_text(results[&quot;t4&quot;])
+&#x27;limit must be between 1 and 20&#x27;</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="find first last resultmessage systemmessage init one message list -1">
+      <div class="entry-text">
+        <h3>Find the result and init messages</h3>
+        <p>Collect the matching messages into a list, then take the one you want. It's the same pattern as <code>read_structured</code>.</p>
+        <ul class="small">
+        <li><code>[-1]</code> is the last one, which is what you want for the ResultMessage.</li>
+        <li>Check the list isn't empty before indexing it.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>results = [message for message in messages
+           if isinstance(message, ResultMessage)]
+final = results[-1] if results else None
+
+inits = [message for message in messages
+         if isinstance(message, SystemMessage)
+         and message.subtype == "init"]
+tools = inits[0].data["tools"] if inits else []</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Run on the sample run.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; final.result
+&#x27;Your card ending 1177 is frozen.&#x27;
+&gt;&gt;&gt; (final.num_turns, final.total_cost_usd)
+(5, 0.012)
+&gt;&gt;&gt; tools
+[
+    &#x27;Agent&#x27;,
+    &#x27;mcp__bank__lookup_account&#x27;,
+    &#x27;mcp__bank__get_card_status&#x27;,
+    &#x27;mcp__bank__get_recent_transactions&#x27;,
+]</code></pre></div></div></details>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 3. OPTIONS ===================== -->
+<section class="sec" id="options">
+  <div class="sec-head">
+    <span class="sec-num">03</span>
+    <h2>Options</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/python" target="_blank" rel="noopener">ClaudeAgentOptions ↗</a>
+    <p class="say"><b>In one line:</b> One <code>ClaudeAgentOptions</code> object says which tools exist, which run without asking, what to do with the rest, and the limits. Build on it with <code>dataclasses.replace</code>.</p>
+  </div>
+  <div class="entries">
+    <article class="card split" data-k="headless options template build_options mcp_servers allowed_tools permission_mode setting_sources">
+      <div class="entry-text">
+        <h3>A headless agent (nobody to ask)</h3>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>server = create_sdk_mcp_server(name="bank", tools=tools)
+options = ClaudeAgentOptions(
+    mcp_servers={"bank": server},
+    <span class="cm"># no built-in tools (Read, Bash, Agent…)</span>
+    tools=[],
+    <span class="cm"># these run without asking</span>
+    allowed_tools=[sdk_tool_name(n) for n in registry.names()],
+    <span class="cm"># anything else is denied, and nobody is asked</span>
+    permission_mode="dontAsk",
+    <span class="cm"># don't load settings files from disk</span>
+    setting_sources=[],
+    system_prompt=render_prompt("agent_system"),
+    model=settings.model,
+    max_turns=8,
+    max_budget_usd=0.50,
+    hooks=build_hooks(audit_log),
+)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Built with your repo&#x27;s registry and settings.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; options.tools
+[]
+&gt;&gt;&gt; options.allowed_tools
+[
+    &#x27;mcp__bank__lookup_account&#x27;,
+    &#x27;mcp__bank__get_recent_transactions&#x27;,
+    &#x27;mcp__bank__escalate_to_human&#x27;,
+    &#x27;mcp__bank__get_card_status&#x27;,
+]
+&gt;&gt;&gt; options.permission_mode
+&#x27;dontAsk&#x27;
+&gt;&gt;&gt; (options.max_turns, options.max_budget_usd)
+(8, 0.5)
+&gt;&gt;&gt; list(options.mcp_servers)
+[&#x27;bank&#x27;]</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="dataclasses replace extend options copy">
+      <div class="entry-text">
+        <h3>Build on existing options</h3>
+        <p>Options are a dataclass. <code>replace</code> makes a copy with some fields changed and leaves the original alone.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>schema = Model.model_json_schema()
+options = dataclasses.replace(
+    base,
+    output_format={"type": "json_schema", "schema": schema},
+    <span class="cm"># copy the list, add one</span>
+    allowed_tools=[*base.allowed_tools, "Agent"],
+    <span class="cm"># copy the dict, add one</span>
+    env={**base.env, "SOME_VAR": "1"},
+)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">replace() returns a new object. base is unchanged.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; options.allowed_tools[-1]
+&#x27;Agent&#x27;
+&gt;&gt;&gt; base.allowed_tools[-1]
+&#x27;mcp__bank__get_card_status&#x27;
+&gt;&gt;&gt; list(options.output_format[&#x27;schema&#x27;][&#x27;properties&#x27;])
+[
+    &#x27;category&#x27;,
+    &#x27;urgency&#x27;,
+    &#x27;account_id&#x27;,
+    &#x27;summary&#x27;,
+    &#x27;needs_escalation&#x27;,
+]
+&gt;&gt;&gt; options.env
+{&#x27;SOME_VAR&#x27;: &#x27;1&#x27;}</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="fields options tools allowed_tools disallowed_tools can_use_tool hooks agents output_format env">
+      <div class="entry-text">
+        <h3>The fields that matter</h3>
+        <div class="tbl"><table>
+        <tbody>
+          <tr><td><code>mcp_servers</code></td><td class="w">Your custom tools, as <code>{"bank": server}</code></td></tr>
+          <tr><td><code>tools</code></td><td class="w">Which <b>built-in</b> tools exist. <code>[]</code> means none. <code>["Agent"]</code> means only the subagent tool. Your MCP tools aren't affected.</td></tr>
+          <tr><td><code>allowed_tools</code></td><td class="w">Run these without asking. It does <b>not</b> hide other tools.</td></tr>
+          <tr><td><code>disallowed_tools</code></td><td class="w"><code>"Bash"</code> removes the tool. <code>"Bash(rm *)"</code> denies matching calls in every mode.</td></tr>
+          <tr><td><code>permission_mode</code></td><td class="w">What happens to calls nothing else decided (see <a href="#permissions">Permissions</a>)</td></tr>
+          <tr><td><code>can_use_tool</code></td><td class="w">Your async approve/deny/change callback</td></tr>
+          <tr><td><code>hooks</code></td><td class="w"><code>{"PreToolUse": [HookMatcher(...)], ...}</code></td></tr>
+          <tr><td><code>agents</code></td><td class="w">Subagents, as <code>{"name": AgentDefinition(...)}</code></td></tr>
+          <tr><td><code>output_format</code></td><td class="w">A JSON schema for structured output</td></tr>
+          <tr><td><code>system_prompt</code>, <code>model</code></td><td class="w">The main agent's prompt and model</td></tr>
+          <tr><td><code>max_turns</code>, <code>max_budget_usd</code></td><td class="w">Hard limits. Hitting one ends the run with an <code>error_…</code> subtype.</td></tr>
+          <tr><td><code>setting_sources</code></td><td class="w"><code>[]</code> means don't load settings or CLAUDE.md files from disk</td></tr>
+          <tr><td><code>env</code></td><td class="w">Environment variables for the agent process</td></tr>
+        </tbody>
+      </table></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 4. TOOLS ===================== -->
+<section class="sec" id="tools">
+  <div class="sec-head">
+    <span class="sec-num">04</span>
+    <h2>Custom tools</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/custom-tools" target="_blank" rel="noopener">Custom tools ↗</a>
+    <p class="say"><b>In one line:</b> Decorate an async function with <code>@tool</code>, put it in an in-process MCP server, and Claude sees it as <code>mcp__&lt;server&gt;__&lt;tool&gt;</code>.</p>
+  </div>
+  <div class="entries">
+    <article class="card split" data-k="@tool decorator create_sdk_mcp_server handler args content is_error return">
+      <div class="entry-text">
+        <h3>Define and serve a tool</h3>
+        <ul class="small">
+        <li><code>@tool(name, description, input_schema)</code>. The schema can be <code>{"branch": str}</code> or a full JSON schema dict.</li>
+        <li>The description is how Claude decides when to use the tool, so say when to use it.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>from claude_agent_sdk import tool, create_sdk_mcp_server
+
+@tool("get_opening_hours", "Get a branch's opening hours.",
+      {"branch": str})
+async def get_opening_hours(args):
+    <span class="cm"># args is what Claude filled in: {"branch": "Leeds"}</span>
+    hours = HOURS.get(args["branch"].lower())
+    if hours is None:
+        text = [{"type": "text", "text": "Unknown branch"}]
+        return {"content": text, "is_error": True}
+    return {"content": [{"type": "text", "text": hours}]}
+
+server = create_sdk_mcp_server(name="branches",
+                               tools=[get_opening_hours])
+<span class="cm"># Claude calls it: mcp__branches__get_opening_hours</span></code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">handler is the function the SDK calls. Here we call it directly.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; get_opening_hours.name
+&#x27;get_opening_hours&#x27;
+&gt;&gt;&gt; await get_opening_hours.handler({&quot;branch&quot;: &quot;Leeds&quot;})
+{&#x27;content&#x27;: [{&#x27;type&#x27;: &#x27;text&#x27;, &#x27;text&#x27;: &#x27;Mon-Fri 9:00-17:00&#x27;}]}
+&gt;&gt;&gt; await get_opening_hours.handler({&quot;branch&quot;: &quot;Paris&quot;})
+{
+    &#x27;content&#x27;: [{&#x27;type&#x27;: &#x27;text&#x27;, &#x27;text&#x27;: &#x27;Unknown branch&#x27;}],
+    &#x27;is_error&#x27;: True,
+}</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo" data-k="tool name mcp__ server naming allowed_tools sdk_tool_name">
+      <div class="entry-text">
+        <h3>Tool names</h3>
+        <p><code>mcp__&lt;server&gt;__&lt;tool&gt;</code>, where <code>&lt;server&gt;</code> is the key in <code>mcp_servers</code>. Use this full name everywhere: <code>allowed_tools</code>, hook matchers, <code>can_use_tool</code> checks and <code>AgentDefinition.tools</code>.</p>
+        <div class="callout"><b>Silent failure:</b> a plain name like <code>"lookup_account"</code> in <code>allowed_tools</code> matches nothing. No error, Claude just can't use the tool.</div>
+      </div>
+    </article>
+    <article class="card solo" data-k="errors raise exception is_error tool error handling">
+      <div class="entry-text">
+        <h3>Errors inside a tool</h3>
+        <ul>
+        <li><b>Return</b> <code>{"content": [...], "is_error": True}</code> when you want to control the message Claude sees.</li>
+        <li>If the handler <b>raises</b>, the SDK turns it into an error result with the exception message. The run keeps going and Claude can try again.</li>
+      </ul>
+        <p class="small muted">Either way, the error reaches Claude as a ToolResultBlock with <code>is_error=True</code>.</p>
+      </div>
+    </article>
+    <article class="card split" data-k="factory wrap closure registry tool needs outside state">
+      <div class="entry-text">
+        <h3>When a tool needs outside data: a factory</h3>
+        <p>The handler only ever receives <code>args</code>. If it needs something else, wrap it in a function that takes that thing and returns the tool.</p>
+        <p class="small muted">No outside data needed? A plain top-level <code>@tool</code> function is fine.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>def _wrap(source: Tool) -&gt; SdkMcpTool:
+    @tool(source.name, source.description, source.input_schema)
+    async def handler(args):
+        <span class="cm"># `source` is remembered from the _wrap(source) call</span>
+        try:
+            result = source.func(**args)
+        except Exception as error:
+            text = [{"type": "text", "text": str(error)}]
+            return {"content": text, "is_error": True}
+        payload = json.dumps(result)
+        return {"content": [{"type": "text", "text": payload}]}
+    return handler
+
+tools = [_wrap(registry.get(n)) for n in registry.names()]</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Wrapping your repo&#x27;s real lookup_account tool.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; lookup = _wrap(registry.get(&quot;lookup_account&quot;))
+&gt;&gt;&gt; await lookup.handler({&quot;account_id&quot;: &quot;ACC-1002&quot;})
+{
+    &#x27;content&#x27;: [
+        {
+            &#x27;type&#x27;: &#x27;text&#x27;,
+            &#x27;text&#x27;: &#x27;{&quot;account_id&quot;: &quot;ACC-1002&quot;, &quot;name&quot;: &quot;Tom Okafor&quot;, &quot;plan&quot;: &quot;Premier Current&quot;, &quot;balance_gbp&quot;: 8930.1, &quot;vulnerable&quot;: false}&#x27;,
+        },
+    ],
+}
+&gt;&gt;&gt; await lookup.handler({&quot;account_id&quot;: &quot;ACC-9999&quot;})
+{
+    &#x27;content&#x27;: [{&#x27;type&#x27;: &#x27;text&#x27;, &#x27;text&#x27;: &#x27;No account with ID ACC-9999&#x27;}],
+    &#x27;is_error&#x27;: True,
+}</code></pre></div></div></details>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 5. PERMISSIONS ===================== -->
+<section class="sec" id="permissions">
+  <div class="sec-head">
+    <span class="sec-num">05</span>
+    <h2>Permissions</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/permissions" target="_blank" rel="noopener">Permissions ↗</a>
+    <p class="say"><b>In one line:</b> Each tool call goes through a fixed order of checks. <code>can_use_tool</code> is last, so it only sees calls nothing earlier approved or denied.</p>
+  </div>
+  <div class="entries">
+    <article class="card solo" data-k="evaluation order hooks deny ask mode allow can_use_tool">
+      <div class="entry-text">
+        <h3>The order every tool call goes through</h3>
+        <ol class="steps">
+        <li><span><b>Hooks</b>: <code>PreToolUse</code> can deny, allow or change the call.</span></li>
+        <li><span><b>Deny rules</b>: <code>disallowed_tools</code>.</span></li>
+        <li><span><b>Ask rules</b>.</span></li>
+        <li><span><b>Permission mode</b>: e.g. <code>bypassPermissions</code> approves.</span></li>
+        <li><span><b>Allow rules</b>: <code>allowed_tools</code> approves here, so the call stops.</span></li>
+        <li><span><b><code>can_use_tool</code></b>: only calls that got this far. In <code>dontAsk</code> mode they're denied instead, and your callback never runs.</span></li>
+      </ol>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="permission_mode default dontask bypasspermissions acceptedits plan auto modes">
+      <div class="entry-text">
+        <h3>Permission modes</h3>
+        <div class="tbl"><table>
+        <tbody>
+          <tr><td><code>"default"</code></td><td class="w">Nothing auto-approved by the mode. Calls go to <code>can_use_tool</code>.</td></tr>
+          <tr><td><code>"dontAsk"</code></td><td class="w">Anything not already approved is <b>denied</b>, without calling <code>can_use_tool</code>. Good for headless runs.</td></tr>
+          <tr><td><code>"bypassPermissions"</code></td><td class="w">Approves almost everything. Avoid.</td></tr>
+          <tr><td><code>"acceptEdits"</code></td><td class="w">Approves file edits in the working directory</td></tr>
+          <tr><td><code>"plan"</code></td><td class="w">Edits go to <code>can_use_tool</code> even if an allow rule matches</td></tr>
+          <tr><td><code>"auto"</code></td><td class="w">A model classifier allows or blocks each action</td></tr>
+        </tbody>
+      </table></div>
+      </div>
+    </article>
+    <article class="card split" data-k="can_use_tool callback permissionresultallow permissionresultdeny updated_input cap limit">
+      <div class="entry-text">
+        <h3><code>can_use_tool</code>: approve, deny or change</h3>
+        <ul class="small">
+        <li><code>updated_input</code>: the SDK runs the tool with <b>this</b> dict instead of Claude's.</li>
+        <li><code>{**input_data, "limit": 20}</code> copies every key, then the later <code>"limit"</code> replaces the copied one.</li>
+        <li>Compare against the <b>specific</b> tool's SDK name. <code>tool_name == sdk_tool_name(tool_name)</code> is never true.</li>
+        <li><code>PermissionResultDeny</code> also takes <code>interrupt=True</code> to stop the whole run.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>def make_permission_check(customer_account):
+    async def check(tool_name, input_data, context):  <span class="cm"># async!</span>
+        account = input_data.get("account_id")
+        if account is not None and account != customer_account:
+            return PermissionResultDeny(
+                message="Only the customer's own account.")
+        if (tool_name == sdk_tool_name("get_recent_transactions")
+                and input_data.get("limit", 5) &gt; 20):
+            capped = {**input_data, "limit": 20}
+            return PermissionResultAllow(updated_input=capped)
+        return PermissionResultAllow(updated_input=input_data)
+    return check</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">One callback, three different calls from Claude.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">check = make_permission_check(&quot;ACC-1002&quot;)</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; await check(&quot;mcp__bank__lookup_account&quot;,
+...     {&quot;account_id&quot;: &quot;ACC-1001&quot;}, None)
+PermissionResultDeny(
+    behavior=&#x27;deny&#x27;,
+    message=&quot;Only the customer&#x27;s own account.&quot;,
+    interrupt=False,
+)
+&gt;&gt;&gt; await check(&quot;mcp__bank__get_recent_transactions&quot;,
+...     {&quot;account_id&quot;: &quot;ACC-1002&quot;, &quot;limit&quot;: 50}, None)
+PermissionResultAllow(
+    behavior=&#x27;allow&#x27;,
+    updated_input={&#x27;account_id&#x27;: &#x27;ACC-1002&#x27;, &#x27;limit&#x27;: 20},
+    updated_permissions=None,
+)
+&gt;&gt;&gt; await check(&quot;mcp__bank__get_card_status&quot;,
+...     {&quot;account_id&quot;: &quot;ACC-1002&quot;}, None)
+PermissionResultAllow(
+    behavior=&#x27;allow&#x27;,
+    updated_input={&#x27;account_id&#x27;: &#x27;ACC-1002&#x27;},
+    updated_permissions=None,
+)</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="callback never runs checklist gated tools default mode">
+      <div class="entry-text">
+        <h3>Make sure <code>can_use_tool</code> actually runs</h3>
+        <ul>
+        <li>The tool is <b>not</b> in <code>allowed_tools</code>. Allowed tools stop at step 5.</li>
+        <li><code>permission_mode="default"</code>, not <code>"dontAsk"</code> or <code>"bypassPermissions"</code>.</li>
+        <li>The callback is <code>async def</code>.</li>
+        <li>You compare against <code>mcp__bank__…</code> names, not plain ones.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code><span class="cm"># gated = SDK names of the tools you want checked</span>
+dataclasses.replace(
+    base,
+    allowed_tools=[t for t in base.allowed_tools
+                   if t not in gated],
+    permission_mode="default",
+    can_use_tool=make_permission_check(customer_account),
+)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The gated tools come out of allowed_tools, so they reach the callback.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">customer_account = &quot;ACC-1002&quot;
+gated = {sdk_tool_name(&quot;get_recent_transactions&quot;),
+         sdk_tool_name(&quot;escalate_to_human&quot;)}</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; base.allowed_tools
+[
+    &#x27;mcp__bank__lookup_account&#x27;,
+    &#x27;mcp__bank__get_recent_transactions&#x27;,
+    &#x27;mcp__bank__escalate_to_human&#x27;,
+    &#x27;mcp__bank__get_card_status&#x27;,
+]
+&gt;&gt;&gt; guarded.allowed_tools
+[&#x27;mcp__bank__lookup_account&#x27;, &#x27;mcp__bank__get_card_status&#x27;]
+&gt;&gt;&gt; guarded.permission_mode
+&#x27;default&#x27;
+&gt;&gt;&gt; guarded.can_use_tool
+&lt;function make_permission_check.&lt;locals&gt;.check&gt;</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="hook vs can_use_tool which when compare">
+      <div class="entry-text">
+        <h3>Hook or <code>can_use_tool</code>?</h3>
+        <div class="tbl"><table>
+        <thead><tr><th></th><th>PreToolUse hook</th><th>can_use_tool</th></tr></thead>
+        <tbody>
+          <tr><td>Runs</td><td class="w">First, on every matching call, even allowed tools</td><td class="w">Last, only on calls nothing else decided</td></tr>
+          <tr><td>Use for</td><td class="w">Rules that must always apply</td><td class="w">Approval decisions about specific calls</td></tr>
+          <tr><td>Deny with</td><td class="w">A <code>hookSpecificOutput</code> dict</td><td class="w"><code>PermissionResultDeny(...)</code></td></tr>
+        </tbody>
+      </table></div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 6. HOOKS ===================== -->
+<section class="sec" id="hooks">
+  <div class="sec-head">
+    <span class="sec-num">06</span>
+    <h2>Hooks</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/hooks" target="_blank" rel="noopener">Hooks ↗</a>
+    <p class="say"><b>In one line:</b> An async function the SDK calls at set moments (before a tool, after a tool, when a subagent stops), always with the same three inputs. Return <code>{}</code> to let things carry on.</p>
+  </div>
+  <div class="entries">
+    <article class="card split" data-k="signature three inputs input_data tool_use_id context">
+      <div class="entry-text">
+        <h3>The three inputs (you can't add more)</h3>
+        <ol class="steps">
+        <li><span><code>input_data</code>: a dict about what's happening. You'll use this almost every time.</span></li>
+        <li><span><code>tool_use_id</code>: this call's id. Matches a PreToolUse to its PostToolUse. <code>None</code> for non-tool events.</span></li>
+        <li><span><code>context</code>: almost empty right now. Ignore it.</span></li>
+      </ol>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>async def my_hook(input_data, tool_use_id, context):
+    ...
+    return {}          <span class="cm"># {} = no opinion, carry on</span></code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">What the SDK passes in before a tool runs. The ids are made-up examples.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">input_data = {
+    &quot;hook_event_name&quot;: &quot;PreToolUse&quot;,
+    &quot;tool_name&quot;: &quot;mcp__bank__escalate_to_human&quot;,
+    &quot;tool_input&quot;: {&quot;account_id&quot;: &quot;ACC-1002&quot;,
+                   &quot;reason&quot;: &quot;help&quot;, &quot;priority&quot;: &quot;high&quot;},
+    &quot;tool_use_id&quot;: &quot;toolu_01A&quot;,
+    &quot;session_id&quot;: &quot;5f2c…&quot;,
+    &quot;cwd&quot;: &quot;/app&quot;,
+}</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; await my_hook(input_data, &quot;toolu_01A&quot;, {&quot;signal&quot;: None})
+{}</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="input_data keys pretooluse posttooluse subagentstop tool_input tool_response agent_type last_assistant_message">
+      <div class="entry-text">
+        <h3>What's in <code>input_data</code></h3>
+        <div class="tbl"><table>
+        <thead><tr><th>Event</th><th>Keys you'll use</th></tr></thead>
+        <tbody>
+          <tr><td><code>PreToolUse</code></td><td class="w"><code>tool_name</code>, <code>tool_input</code>, <code>tool_use_id</code>, plus <code>agent_id</code> and <code>agent_type</code> when a subagent made the call</td></tr>
+          <tr><td><code>PostToolUse</code></td><td class="w">The same, plus <code>tool_response</code></td></tr>
+          <tr><td><code>SubagentStop</code></td><td class="w"><code>agent_type</code>, <code>last_assistant_message</code>, <code>agent_id</code></td></tr>
+          <tr><td>Every event</td><td class="w"><code>hook_event_name</code>, <code>session_id</code>, <code>cwd</code></td></tr>
+        </tbody>
+      </table></div>
+        <p class="small">Read with <code>.get</code>: <code>input_data.get("tool_input", {}).get("reason", "")</code>. A <code>["reason"]</code> lookup crashes when Claude leaves the field out.</p>
+      </div>
+    </article>
+    <article class="card split" data-k="return shape deny hookspecificoutput permissiondecision updatedinput block">
+      <div class="entry-text">
+        <h3>What to return</h3>
+        <p class="small">With <code>"allow"</code>, the hook approves the call itself. To change the input but still let the normal permission checks run, leave <code>permissionDecision</code> out.</p>
+        <div class="callout"><b>Silent failure:</b> <code>{"decision": "deny", "reason": "…"}</code> is not a valid deny. The call still goes through.</div>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code><span class="cm"># Block the call</span>
+return {"hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Give a specific reason.",
+}}
+
+<span class="cm"># Change the call's input</span>
+return {"hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "allow",
+    "updatedInput": {**input_data["tool_input"], "limit": 20},
+}}
+
+<span class="cm"># No opinion: carry on as normal</span>
+return {}</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Your repo&#x27;s require_escalation_reason, which uses the deny shape above.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; await require_escalation_reason(
+...     {&quot;tool_input&quot;: {&quot;reason&quot;: &quot;help&quot;}}, None, None)
+{
+    &#x27;hookSpecificOutput&#x27;: {
+        &#x27;hookEventName&#x27;: &#x27;PreToolUse&#x27;,
+        &#x27;permissionDecision&#x27;: &#x27;deny&#x27;,
+        &#x27;permissionDecisionReason&#x27;: &#x27;Escalations need a specific reason of at least 10 characters.&#x27;,
+    },
+}
+&gt;&gt;&gt; await require_escalation_reason(
+...     {&quot;tool_input&quot;: {}}, None, None)
+{
+    &#x27;hookSpecificOutput&#x27;: {
+        &#x27;hookEventName&#x27;: &#x27;PreToolUse&#x27;,
+        &#x27;permissionDecision&#x27;: &#x27;deny&#x27;,
+        &#x27;permissionDecisionReason&#x27;: &#x27;Escalations need a specific reason of at least 10 characters.&#x27;,
+    },
+}
+&gt;&gt;&gt; await require_escalation_reason(
+...     {&quot;tool_input&quot;: {&quot;reason&quot;: &quot;2 card payments the customer didn&#x27;t make&quot;}},
+...     None, None)
+{}</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="hookmatcher register matcher regex hooks dict">
+      <div class="entry-text">
+        <h3>Register hooks</h3>
+        <ul class="small">
+        <li><code>matcher</code> only checks the <b>tool name</b>, never the arguments. Leave it out to match every tool.</li>
+        <li>It can be a regex: <code>"^mcp__"</code> means all MCP tools, <code>"A|B"</code> means either one.</li>
+        <li>Hooks fire for subagents' tool calls too. <code>agent_id</code> tells you when that's happened.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>hooks = {
+    "PreToolUse": [HookMatcher(
+        matcher=sdk_tool_name("escalate_to_human"),
+        hooks=[require_escalation_reason],
+    )],
+    <span class="cm"># no matcher = every tool</span>
+    "PostToolUse": [HookMatcher(
+        hooks=[make_audit_hook(audit_log)],
+    )],
+    "SubagentStop": [HookMatcher(
+        hooks=[make_subagent_stop_hook(subagent_log)],
+    )],
+}</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">hooks_for mimics how the SDK picks hooks: by tool name only.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">def hooks_for(event, tool_name):
+    return [h.__qualname__.split(&quot;.&quot;)[0]
+            for m in hooks.get(event, [])
+            if m.matcher is None or re.search(m.matcher, tool_name)
+            for h in m.hooks]</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; hooks_for(&quot;PreToolUse&quot;, &quot;mcp__bank__escalate_to_human&quot;)
+[&#x27;require_escalation_reason&#x27;]
+&gt;&gt;&gt; hooks_for(&quot;PreToolUse&quot;, &quot;mcp__bank__lookup_account&quot;)
+[]
+&gt;&gt;&gt; hooks_for(&quot;PostToolUse&quot;, &quot;mcp__bank__lookup_account&quot;)
+[&#x27;make_audit_hook&#x27;]</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="factory closure make_audit_hook why outside state global">
+      <div class="entry-text">
+        <h3>Why <code>make_audit_hook(log)</code> and not just a hook?</h3>
+        <p>The SDK fixes the three inputs, but the audit hook also needs <b>the list to write to</b>. The factory takes the list and returns a hook that remembers it.</p>
+        <ul class="small">
+        <li>No outside data needed (like <code>require_escalation_reason</code>)? A plain function is fine.</li>
+        <li>Why not a global list? Every run and every test would write into the same one.</li>
+        <li>Same pattern: <code>make_permission_check(account)</code>, <code>make_subagent_stop_hook(log)</code>, <code>_wrap(source)</code>.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>def make_audit_hook(audit_log):
+    async def audit(input_data, tool_use_id, context):
+        audit_log.append({"tool": input_data["tool_name"],
+                          "input": input_data["tool_input"]})
+        return {}
+    return audit</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Each list you pass in gets its own hook.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; log_a, log_b = [], []
+&gt;&gt;&gt; hook_a = make_audit_hook(log_a)
+&gt;&gt;&gt; await hook_a({&quot;tool_name&quot;: &quot;mcp__bank__lookup_account&quot;,
+...      &quot;tool_input&quot;: {&quot;account_id&quot;: &quot;ACC-1002&quot;}},
+...     &quot;toolu_1&quot;, None)
+{}
+&gt;&gt;&gt; log_a
+[
+    {
+        &#x27;tool&#x27;: &#x27;mcp__bank__lookup_account&#x27;,
+        &#x27;input&#x27;: {&#x27;account_id&#x27;: &#x27;ACC-1002&#x27;},
+    },
+]
+&gt;&gt;&gt; log_b
+[]</code></pre></div></div></details>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 7. STRUCTURED OUTPUT ===================== -->
+<section class="sec" id="structured">
+  <div class="sec-head">
+    <span class="sec-num">07</span>
+    <h2>Structured output</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/structured-outputs" target="_blank" rel="noopener">Structured outputs ↗</a>
+    <p class="say"><b>In one line:</b> Pass a JSON schema as <code>output_format</code>, read <code>ResultMessage.structured_output</code>, and validate it again with pydantic. Bad output becomes "needs review", never a crash.</p>
+  </div>
+  <div class="entries">
+    <article class="card split" data-k="output_format json_schema model_json_schema ask for">
+      <div class="entry-text">
+        <h3>Ask for it</h3>
+        <p class="small">Claude delivers the answer by calling a tool named <code>StructuredOutput</code>. It shows up as a ToolUseBlock, so filter it out when you list tool calls.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>options = dataclasses.replace(options, output_format={
+    "type": "json_schema",
+    "schema": TriageOutput.model_json_schema(),
+})</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The schema pydantic generates from TriageOutput.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; options.output_format[&quot;type&quot;]
+&#x27;json_schema&#x27;
+&gt;&gt;&gt; list(options.output_format[&quot;schema&quot;][&quot;properties&quot;])
+[
+    &#x27;category&#x27;,
+    &#x27;urgency&#x27;,
+    &#x27;account_id&#x27;,
+    &#x27;summary&#x27;,
+    &#x27;needs_escalation&#x27;,
+]
+&gt;&gt;&gt; options.output_format[&quot;schema&quot;][&quot;properties&quot;][&quot;urgency&quot;]
+{
+    &#x27;enum&#x27;: [&#x27;low&#x27;, &#x27;medium&#x27;, &#x27;high&#x27;],
+    &#x27;title&#x27;: &#x27;Urgency&#x27;,
+    &#x27;type&#x27;: &#x27;string&#x27;,
+}</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="read structured_output validate model_validate validationerror needs_review">
+      <div class="entry-text">
+        <h3>Read it safely</h3>
+        <p class="small muted">Then turn it into your result type: <code>TriageResult(message_id=mid, status="triaged", **output.model_dump())</code>.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>results = [message for message in messages
+           if isinstance(message, ResultMessage)]
+if not results:
+    return None, "no_result"
+final = results[-1]
+if final.subtype == "error_max_structured_output_retries":
+    return None, final.subtype
+if final.is_error:
+    return None, "is_error"
+if final.structured_output is None:
+    return None, "missing_output"
+try:
+    return Model.model_validate(final.structured_output), None
+except ValidationError:
+    return None, "invalid_output"</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Five runs, five outcomes. None of them raise.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">good = {&quot;category&quot;: &quot;card_issue&quot;, &quot;urgency&quot;: &quot;high&quot;,
+        &quot;account_id&quot;: &quot;ACC-1002&quot;, &quot;needs_escalation&quot;: False,
+        &quot;summary&quot;: &quot;Card frozen after two unusual payments.&quot;}</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; read_structured([result(&quot;&quot;, structured_output=good)], TriageOutput)
+(
+    TriageOutput(
+        category=&#x27;card_issue&#x27;,
+        urgency=&#x27;high&#x27;,
+        account_id=&#x27;ACC-1002&#x27;,
+        summary=&#x27;Card frozen after two unusual payments.&#x27;,
+        needs_escalation=False,
+    ),
+    None,
+)
+&gt;&gt;&gt; read_structured([result(&quot;&quot;, is_error=True,
+...     subtype=&quot;error_max_structured_output_retries&quot;)], TriageOutput)
+(None, &#x27;error_max_structured_output_retries&#x27;)
+&gt;&gt;&gt; read_structured([result(&quot;&quot;)], TriageOutput)
+(None, &#x27;missing_output&#x27;)
+&gt;&gt;&gt; read_structured([result(&quot;&quot;, structured_output={**good,
+...     &quot;urgency&quot;: &quot;urgent&quot;})], TriageOutput)
+(None, &#x27;invalid_output&#x27;)
+&gt;&gt;&gt; read_structured([], TriageOutput)
+(None, &#x27;no_result&#x27;)</code></pre></div><p class="ex-help"><code>text()</code>, <code>tool_call()</code> and <code>result()</code> build fake messages. They come from <code>tests/fake_sdk.py</code>.</p></div></details>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 8. SUBAGENTS ===================== -->
+<section class="sec" id="subagents">
+  <div class="sec-head">
+    <span class="sec-num">08</span>
+    <h2>Subagents</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/subagents" target="_blank" rel="noopener">Subagents ↗</a>
+    <p class="say"><b>In one line:</b> Describe each specialist with an <code>AgentDefinition</code> and turn on the built-in <code>Agent</code> tool. The SDK runs each one in a fresh context, and only its final report comes back.</p>
+  </div>
+  <div class="entries">
+    <article class="card split" data-k="agentdefinition description prompt tools model maxturns">
+      <div class="entry-text">
+        <h3>Define a subagent</h3>
+        <ul class="small">
+        <li>Leave out <code>tools</code> and it gets every tool. List them to keep it focused.</li>
+        <li>Plain names in <code>tools</code> = the subagent runs but can't use anything.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>fraud_investigator = AgentDefinition(
+    <span class="cm"># the main agent reads this to choose</span>
+    description="Investigates possibly unauthorised payments…",
+    <span class="cm"># the subagent's own system prompt</span>
+    prompt=render_prompt("subagent_fraud_investigator"),
+    <span class="cm"># SDK names, not plain ones</span>
+    tools=[sdk_tool_name("lookup_account"),
+           sdk_tool_name("get_recent_transactions")],
+    model="haiku",
+    maxTurns=4,      <span class="cm"># camelCase here</span>
+)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The prompt comes from prompts/subagent_fraud_investigator.txt.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; fraud_investigator.tools
+[
+    &#x27;mcp__bank__lookup_account&#x27;,
+    &#x27;mcp__bank__get_recent_transactions&#x27;,
+]
+&gt;&gt;&gt; (fraud_investigator.model, fraud_investigator.maxTurns)
+(&#x27;haiku&#x27;, 4)
+&gt;&gt;&gt; fraud_investigator.prompt[:60] + &quot;…&quot;
+&#x27;You are a fraud investigator at Northgate Bank. You get one …&#x27;</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="turn on agents tools agent allowed_tools env spawn depth orchestrator">
+      <div class="entry-text">
+        <h3>Turn delegation on</h3>
+        <ul class="small">
+        <li><code>tools=[]</code> also turns off <code>Agent</code>, so Claude can never delegate.</li>
+        <li>By default subagents can start their own subagents. Depth <code>"1"</code> stops that.</li>
+        <li>The main agent <b>keeps</b> its bank tools. It can do the work itself or hand it off.</li>
+      </ul>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>dataclasses.replace(
+    base,
+    agents={"fraud-investigator": fraud_investigator},
+    <span class="cm"># the only built-in tool we turn on</span>
+    tools=["Agent"],
+    <span class="cm"># the bank tools stay</span>
+    allowed_tools=[*base.allowed_tools, "Agent"],
+    <span class="cm"># subagents can't start their own</span>
+    env={**base.env,
+         "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "1"},
+)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The bank tools stay. Agent is added to the end.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; orchestrator.tools
+[&#x27;Agent&#x27;]
+&gt;&gt;&gt; orchestrator.allowed_tools
+[
+    &#x27;mcp__bank__lookup_account&#x27;,
+    &#x27;mcp__bank__get_recent_transactions&#x27;,
+    &#x27;mcp__bank__escalate_to_human&#x27;,
+    &#x27;mcp__bank__get_card_status&#x27;,
+    &#x27;Agent&#x27;,
+]
+&gt;&gt;&gt; list(orchestrator.agents)
+[&#x27;fraud-investigator&#x27;]
+&gt;&gt;&gt; orchestrator.env
+{&#x27;CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH&#x27;: &#x27;1&#x27;}</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="detect delegation subagent_type parent_tool_use_id subagent_tool_calls agent task loop">
+      <div class="entry-text">
+        <h3>Who delegated, and what the subagents did</h3>
+        <p class="small">Check <code>parent_tool_use_id</code> <b>first</b>, so delegations only count main-agent calls. A bank tool the main agent calls itself lands in neither list.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>for message in messages:
+    if not isinstance(message, AssistantMessage):
+        continue
+    for block in message.content:
+        if not isinstance(block, ToolUseBlock):
+            continue
+        if message.parent_tool_use_id:
+            <span class="cm"># a subagent made this call</span>
+            subagent_tool_calls.append(block.name)
+        elif block.name in ("Agent", "Task"):
+            <span class="cm"># the main agent is delegating</span>
+            kind = block.input.get("subagent_type", "")
+            delegations.append(kind)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The main agent&#x27;s own lookup_account call lands in neither list.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">messages = [
+    tool_call(&quot;mcp__bank__lookup_account&quot;, account_id=&quot;ACC-1001&quot;),
+    tool_call(&quot;Agent&quot;, tool_id=&quot;toolu_9&quot;,
+              subagent_type=&quot;fraud-investigator&quot;,
+              prompt=&quot;ACC-1001: customer didn&#x27;t make 2 payments&quot;),
+    tool_call(&quot;mcp__bank__get_recent_transactions&quot;,
+              parent=&quot;toolu_9&quot;, account_id=&quot;ACC-1001&quot;, limit=10),
+    text(&quot;Two payments look unauthorised.&quot;, parent=&quot;toolu_9&quot;),
+    text(&quot;I&#x27;ve checked your payments and escalated this.&quot;),
+    result(&quot;I&#x27;ve checked your payments and escalated this.&quot;),
+]</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; delegations
+[&#x27;fraud-investigator&#x27;]
+&gt;&gt;&gt; subagent_tool_calls
+[&#x27;mcp__bank__get_recent_transactions&#x27;]</code></pre></div><p class="ex-help"><code>text()</code>, <code>tool_call()</code> and <code>result()</code> build fake messages. They come from <code>tests/fake_sdk.py</code>.</p></div></details>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="what subagent sees context task report fresh">
+      <div class="entry-text">
+        <h3>What a subagent sees</h3>
+        <div class="tbl"><table>
+        <thead><tr><th>Sees</th><th>Doesn't see</th></tr></thead>
+        <tbody>
+          <tr><td class="w">Its own <code>prompt</code><br>The task text the main agent wrote<br>Its own tools</td><td class="w">The customer conversation<br>Earlier tool results<br>The main agent's system prompt</td></tr>
+        </tbody>
+      </table></div>
+        <p class="small">So the main agent must put the account ID and everything else needed <b>in the task</b>. Only the subagent's final message comes back.</p>
+      </div>
+    </article>
+    <article class="card split" data-k="subagentstop hook agent_type last_assistant_message log">
+      <div class="entry-text">
+        <h3>Log each subagent's report</h3>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>def make_subagent_stop_hook(subagent_log):
+    async def on_stop(input_data, tool_use_id, context):
+        subagent_log.append({
+            "agent": input_data.get("agent_type"),
+            "report": input_data.get("last_assistant_message"),
+        })
+        return {}
+    return on_stop</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">What the SDK passes when a subagent finishes (ids made up).</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; subagent_log = []
+&gt;&gt;&gt; on_stop = make_subagent_stop_hook(subagent_log)
+&gt;&gt;&gt; await on_stop({&quot;hook_event_name&quot;: &quot;SubagentStop&quot;,
+...      &quot;agent_type&quot;: &quot;fraud-investigator&quot;,
+...      &quot;agent_id&quot;: &quot;a1b2&quot;,
+...      &quot;last_assistant_message&quot;: &quot;Two payments look unauthorised.&quot;},
+...     None, None)
+{}
+&gt;&gt;&gt; subagent_log
+[
+    {
+        &#x27;agent&#x27;: &#x27;fraud-investigator&#x27;,
+        &#x27;report&#x27;: &#x27;Two payments look unauthorised.&#x27;,
+    },
+]</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="messages api level 1 delegate tool compare vs agent sdk build your own">
+      <div class="entry-text">
+        <h3>Messages API vs Agent SDK</h3>
+        <div class="tbl"><table>
+        <thead><tr><th></th><th>Messages API</th><th>Agent SDK</th></tr></thead>
+        <tbody>
+          <tr><td>Subagents</td><td class="w">You build a <code>delegate</code> tool</td><td class="w">Built in: the <code>Agent</code> tool</td></tr>
+          <tr><td>Fresh context</td><td class="w">You start a new loop in the handler</td><td class="w">The SDK does it</td></tr>
+          <tr><td>Fewer tools</td><td class="w">You filter the registry</td><td class="w"><code>AgentDefinition.tools</code></td></tr>
+          <tr><td>Report back</td><td class="w">You return the final text as the tool result</td><td class="w">The SDK does it</td></tr>
+          <tr><td>Tracking</td><td class="w">You record every run</td><td class="w"><code>parent_tool_use_id</code>, SubagentStop hook</td></tr>
+        </tbody>
+      </table></div>
+        <p class="small muted">The trade-off: the SDK does more for you, but you only see what it shows you through messages and hooks.</p>
+      </div>
+    </article>
+    <article class="card solo" data-k="adding a subagent orchestrator prompt keep in sync description">
+      <div class="entry-text">
+        <h3>Adding a subagent</h3>
+        <ul class="small">
+        <li>Its <code>description</code> is what the main agent reads to choose it, so say when to use it <b>and when not to</b>.</li>
+        <li>If the orchestrator prompt also lists the specialists, update both, or build that list from <code>SUBAGENTS</code> with a <code>$subagents</code> placeholder.</li>
+        <li>Test the routing: a fake run checks your code. A live run checks the model actually picks the right specialist.</li>
+      </ul>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 9. CONVERSATIONS ===================== -->
+<section class="sec" id="client">
+  <div class="sec-head">
+    <span class="sec-num">09</span>
+    <h2>Multi-turn conversations</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/python" target="_blank" rel="noopener">ClaudeSDKClient ↗</a>
+    <p class="say"><b>In one line:</b> <code>query()</code> starts a new session every time. <code>ClaudeSDKClient</code> keeps one open, so "how do I unfreeze it?" continues the conversation.</p>
+  </div>
+  <div class="entries">
+    <article class="card solo has-table" data-k="query vs claudesdkclient compare session interrupt">
+      <div class="entry-text">
+        <h3><code>query()</code> or <code>ClaudeSDKClient</code>?</h3>
+        <div class="tbl"><table>
+        <thead><tr><th></th><th>query()</th><th>ClaudeSDKClient</th></tr></thead>
+        <tbody>
+          <tr><td>Session</td><td>New each time</td><td>Reuses the same one</td></tr>
+          <tr><td>Exchanges</td><td>One</td><td>Many, same context</td></tr>
+          <tr><td>Connection</td><td>Automatic</td><td>You connect and disconnect</td></tr>
+          <tr><td>Interrupts</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Use for</td><td>One-off tasks</td><td>Conversations</td></tr>
+        </tbody>
+      </table></div>
+        <p class="small"><code>receive_response()</code> stops after the ResultMessage, so you get one turn. <code>receive_messages()</code> keeps going.</p>
+      </div>
+    </article>
+    <article class="card split" data-k="sdkchat send timeout wait_for interrupt async with aenter aexit">
+      <div class="entry-text">
+        <h3>A chat with a timeout</h3>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>class SdkChat:
+    def __init__(self, options):
+        self.client = ClaudeSDKClient(options=options)
+        self.turns = []
+
+    async def __aenter__(self):
+        await self.client.connect()
+        <span class="cm"># this becomes `chat` in `async with … as chat`</span>
+        return self
+
+    async def __aexit__(self, *exc_info):
+        <span class="cm"># return nothing, so errors still show</span>
+        await self.client.disconnect()
+
+    async def send(self, text, timeout=120.0):
+        if not text.strip():
+            raise ValueError("Message must not be empty")
+        await self.client.query(text)
+
+        async def collect():
+            stream = self.client.receive_response()
+            return [message async for message in stream]
+
+        try:
+            messages = await asyncio.wait_for(collect(), timeout)
+        except asyncio.TimeoutError:
+            <span class="cm"># Claude keeps going unless you tell it to stop</span>
+            await self.client.interrupt()
+            raise TimeoutError(
+                f"No reply within {timeout} seconds") from None
+        result = summarise_run(messages)
+        self.turns.append(result)
+        return result</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">A fake client stands in for Claude here, so no API call is made.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">async with SdkChat(options) as chat:
+    first = await chat.send(&quot;ACC-1002: why is my card frozen?&quot;)
+    second = await chat.send(&quot;How do I unfreeze it?&quot;)</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; first.text
+&#x27;Your card was frozen after two unusual payments.&#x27;
+&gt;&gt;&gt; second.text
+&#x27;Call us or use the app to unfreeze it.&#x27;
+&gt;&gt;&gt; (second.num_turns, second.total_cost_usd)
+(1, 0.004)
+&gt;&gt;&gt; len(chat.turns)
+2
+&gt;&gt;&gt; await chat.send(&quot;   &quot;)
+ValueError: Message must not be empty
+&gt;&gt;&gt; slow = SdkChat(options); slow.client = FakeClient(delay=5)
+&gt;&gt;&gt; await slow.send(&quot;Hello?&quot;, timeout=0.1)
+TimeoutError: No reply within 0.1 seconds
+&gt;&gt;&gt; slow.client.interrupted, len(slow.turns)
+(True, 0)</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo" data-k="timeout explained wait_for collect interrupt from none">
+      <div class="entry-text">
+        <h3>The timeout, step by step</h3>
+        <ol class="steps">
+        <li><span><code>wait_for</code> runs <code>collect()</code> with a stopwatch. It needs one thing to wait on, and an <code>async for</code> loop isn't one. That's why the loop is wrapped in <code>collect()</code>.</span></li>
+        <li><span>When time's up, your code stops waiting. But Claude runs in a separate process and doesn't know, so <code>interrupt()</code> tells it to stop. Then the next message starts clean.</span></li>
+        <li><span>Raise your own error. <code>from None</code> hides asyncio's empty timeout error from the traceback.</span></li>
+        <li><span>Because it raised, nothing gets added to <code>self.turns</code>.</span></li>
+      </ol>
+      </div>
+    </article>
+    <article class="card solo" data-k="aenter aexit return value context manager swallow error">
+      <div class="entry-text">
+        <h3>Why <code>__aenter__</code> returns and <code>__aexit__</code> doesn't</h3>
+        <ul>
+        <li><code>__aenter__</code>'s return value is what you get after <code>as</code>. Return <code>self</code> and <code>chat</code> is the connected object.</li>
+        <li><code>__aexit__</code>'s return value means "hide the error?" Return something true and the exception is swallowed. Return nothing and errors still show, and the client disconnects either way.</li>
+      </ul>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 10. DEBUGGING ===================== -->
+<section class="sec" id="debugging">
+  <div class="sec-head">
+    <span class="sec-num">10</span>
+    <h2>Debugging</h2>
+    <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/overview" target="_blank" rel="noopener">SDK overview ↗</a>
+    <p class="say"><b>In one line:</b> The SDK usually fails silently, so look at what was actually sent and received before guessing.</p>
+  </div>
+  <div class="entries">
+    <article class="card solo has-table" data-k="symptom cause fix silent failures checklist bugs">
+      <div class="entry-text">
+        <h3>Symptom → cause → fix</h3>
+        <div class="tbl"><table>
+        <thead><tr><th>You see</th><th>Usual cause</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td class="w">"I can't access the account tools"</td><td class="w">Plain names in <code>allowed_tools</code></td><td class="w"><code>mcp__bank__&lt;tool&gt;</code></td></tr>
+          <tr><td class="w"><code>can_use_tool</code> never runs</td><td class="w">The tool is in <code>allowed_tools</code>, or the mode is <code>dontAsk</code></td><td class="w">Remove it from <code>allowed_tools</code>. Use <code>permission_mode="default"</code>.</td></tr>
+          <tr><td class="w">Never delegates</td><td class="w"><code>tools=[]</code> turned off <code>Agent</code></td><td class="w"><code>tools=["Agent"]</code>, and add <code>"Agent"</code> to <code>allowed_tools</code></td></tr>
+          <tr><td class="w">Delegates, but the subagent has no tools</td><td class="w">Plain names in <code>AgentDefinition.tools</code></td><td class="w">SDK names</td></tr>
+          <tr><td class="w">The hook doesn't block anything</td><td class="w">Wrong return shape</td><td class="w"><code>hookSpecificOutput</code> with <code>permissionDecision: "deny"</code></td></tr>
+          <tr><td class="w">The hook crashes with <code>KeyError</code></td><td class="w"><code>input_data["tool_input"]["reason"]</code></td><td class="w"><code>.get("tool_input", {}).get("reason", "")</code></td></tr>
+          <tr><td class="w">The reply stops at "Let me check…"</td><td class="w">Took the <b>first</b> TextBlock</td><td class="w">Use <code>ResultMessage.result</code></td></tr>
+          <tr><td class="w">Cost and turns are always 0</td><td class="w">Never read the ResultMessage</td><td class="w">Read the last ResultMessage</td></tr>
+          <tr><td class="w"><code>output_format</code> is <code>None</code></td><td class="w">Built with the wrong options function</td><td class="w">Use the builder that sets it</td></tr>
+          <tr><td class="w">A test calls the real API or the fake is ignored</td><td class="w">Called <code>query()</code> directly</td><td class="w"><code>from triage import runner</code>, then <code>await runner.run(...)</code></td></tr>
+          <tr><td class="w">The cap or rule never applies</td><td class="w"><code>tool_name == sdk_tool_name(tool_name)</code></td><td class="w"><code>tool_name == sdk_tool_name("the_tool")</code></td></tr>
+        </tbody>
+      </table></div>
+      </div>
+    </article>
+    <article class="card solo" data-k="steps traceback read last line debugging process">
+      <div class="entry-text">
+        <h3>Steps, in order</h3>
+        <ol class="steps">
+        <li><span>Read the <b>last line</b> of the traceback. Did Python stop it (<code>TypeError</code>, <code>KeyError</code>, <code>ValidationError</code>), or did the run come back with an error (<code>is_error</code>, <code>ProcessError</code>)?</span></li>
+        <li><span>Look at what was sent: <code>prompt, options = fake_run.calls[-1]</code>, then print the option fields.</span></li>
+        <li><span>Look at what came back: print every message (below).</span></li>
+        <li><span>Check the config against the docs: tool names, <code>allowed_tools</code>, <code>permission_mode</code>, <code>tools</code>, hook return shapes.</span></li>
+        <li><span>Fix it, re-run the failing test, and add a test that would have caught it.</span></li>
+      </ol>
+      </div>
+    </article>
+    <article class="card split" data-k="print run messages debug inspect">
+      <div class="entry-text">
+        <h3>Print a run</h3>
+        <p class="small"><code>'NoneType' object is not subscriptable</code> on <code>x[...]</code> means <code>x</code> was <code>None</code>. Ask which function built it.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>for message in messages:
+    print(type(message).__name__)
+    if isinstance(message, (AssistantMessage, UserMessage)):
+        if message.parent_tool_use_id:
+            print("    (inside a subagent)")
+        if isinstance(message.content, str):
+            print("   ", message.content)
+        else:
+            for block in message.content:
+                print("   ", block)
+    elif isinstance(message, ResultMessage):
+        print("   ", message.subtype, message.is_error,
+              message.num_turns, message.total_cost_usd)
+        print("   ", message.result)</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Printed output for a run with one subagent.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">messages = [
+    tool_call(&quot;mcp__bank__lookup_account&quot;, account_id=&quot;ACC-1001&quot;),
+    tool_call(&quot;Agent&quot;, tool_id=&quot;toolu_9&quot;,
+              subagent_type=&quot;fraud-investigator&quot;,
+              prompt=&quot;ACC-1001: customer didn&#x27;t make 2 payments&quot;),
+    tool_call(&quot;mcp__bank__get_recent_transactions&quot;,
+              parent=&quot;toolu_9&quot;, account_id=&quot;ACC-1001&quot;, limit=10),
+    text(&quot;Two payments look unauthorised.&quot;, parent=&quot;toolu_9&quot;),
+    text(&quot;I&#x27;ve checked your payments and escalated this.&quot;),
+    result(&quot;I&#x27;ve checked your payments and escalated this.&quot;),
+]</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">AssistantMessage
+    ToolUseBlock(id=&#x27;id-mcp__bank__lookup_account&#x27;, name=&#x27;mcp__bank__lookup_account&#x27;, input={&#x27;account_id&#x27;: &#x27;ACC-1001&#x27;})
+AssistantMessage
+    ToolUseBlock(id=&#x27;toolu_9&#x27;, name=&#x27;Agent&#x27;, input={&#x27;subagent_type&#x27;: &#x27;fraud-investigator&#x27;, &#x27;prompt&#x27;: &quot;ACC-1001: customer didn&#x27;t make 2 payments&quot;})
+AssistantMessage
+    (inside a subagent)
+    ToolUseBlock(id=&#x27;id-mcp__bank__get_recent_transactions&#x27;, name=&#x27;mcp__bank__get_recent_transactions&#x27;, input={&#x27;account_id&#x27;: &#x27;ACC-1001&#x27;, &#x27;limit&#x27;: 10})
+AssistantMessage
+    (inside a subagent)
+    TextBlock(text=&#x27;Two payments look unauthorised.&#x27;)
+AssistantMessage
+    TextBlock(text=&quot;I&#x27;ve checked your payments and escalated this.&quot;)
+ResultMessage
+    success False 1 0.001
+    I&#x27;ve checked your payments and escalated this.</code></pre></div><p class="ex-help"><code>text()</code>, <code>tool_call()</code> and <code>result()</code> build fake messages. They come from <code>tests/fake_sdk.py</code>.</p></div></details>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 11. PYTHON ===================== -->
+<section class="sec" id="python">
+  <div class="sec-head">
+    <span class="sec-num">11</span>
+    <h2>Python you'll need</h2>
+    <a class="doc" href="https://docs.pydantic.dev/latest/" target="_blank" rel="noopener">Pydantic docs ↗</a>
+    <p class="say"><b>In one line:</b> Pydantic models take keywords only, dicts copy with <code>**</code>, callbacks get extra data through a wrapping function, and <code>async</code> means "may pause here".</p>
+  </div>
+  <div class="entries">
+    <article class="card solo" data-k="pydantic basemodel keyword positional literal case extra ignore forbid model_dump model_validate">
+      <div class="entry-text">
+        <h3>Pydantic</h3>
+        <ul>
+        <li><b>Keywords only.</b> <code>Model(message_id)</code> raises <code>TypeError</code>. Write <code>Model(message_id=message_id)</code>.</li>
+        <li><b><code>Literal</code> is case-sensitive.</b> <code>"Triaged"</code> fails <code>Literal["triaged", …]</code> with a <code>ValidationError</code>.</li>
+        <li><b>Unknown keys are dropped silently</b> (<code>extra="ignore"</code> by default). Use <code>model_config = ConfigDict(extra="forbid")</code> to get an error.</li>
+        <li><b><code>Model(**other.model_dump(), status="triaged")</code></b> copies matching fields across. If the same key is passed twice, you get <code>TypeError: got multiple values</code>.</li>
+        <li><code>Model.model_validate(d)</code> checks a dict and raises <code>ValidationError</code>. <code>Model.model_json_schema()</code> gives the schema for <code>output_format</code>.</li>
+      </ul>
+      </div>
+    </article>
+    <article class="card split" data-k="dict unpack copy override get chain list spread">
+      <div class="entry-text">
+        <h3>Dicts and lists</h3>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code><span class="cm"># copy d, then this key wins (the later key wins)</span>
+{**d, "limit": 20}
+
+<span class="cm"># no KeyError if a key is missing</span>
+d.get("tool_input", {}).get("reason", "")
+
+<span class="cm"># copy the list, add one</span>
+[*base.allowed_tools, "Agent"]
+
+<span class="cm"># nested comprehension: every tool call's name</span>
+[block.name
+ for message in msgs if isinstance(message, AssistantMessage)
+ for block in message.content if isinstance(block, ToolUseBlock)]</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">Each line from the card, run on sample data.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">messages = [
+    tool_call(&quot;mcp__bank__lookup_account&quot;, account_id=&quot;ACC-1001&quot;),
+    tool_call(&quot;Agent&quot;, tool_id=&quot;toolu_9&quot;,
+              subagent_type=&quot;fraud-investigator&quot;,
+              prompt=&quot;ACC-1001: customer didn&#x27;t make 2 payments&quot;),
+    tool_call(&quot;mcp__bank__get_recent_transactions&quot;,
+              parent=&quot;toolu_9&quot;, account_id=&quot;ACC-1001&quot;, limit=10),
+    text(&quot;Two payments look unauthorised.&quot;, parent=&quot;toolu_9&quot;),
+    text(&quot;I&#x27;ve checked your payments and escalated this.&quot;),
+    result(&quot;I&#x27;ve checked your payments and escalated this.&quot;),
+]
+d = {&quot;account_id&quot;: &quot;ACC-1002&quot;, &quot;limit&quot;: 50}
+msgs = messages</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; {**d, &quot;limit&quot;: 20}
+{&#x27;account_id&#x27;: &#x27;ACC-1002&#x27;, &#x27;limit&#x27;: 20}
+&gt;&gt;&gt; d.get(&quot;tool_input&quot;, {}).get(&quot;reason&quot;, &quot;&quot;)
+&#x27;&#x27;
+&gt;&gt;&gt; [*base.allowed_tools, &quot;Agent&quot;][-2:]
+[&#x27;mcp__bank__get_card_status&#x27;, &#x27;Agent&#x27;]
+&gt;&gt;&gt; [block.name
+...     for message in msgs if isinstance(message, AssistantMessage)
+...     for block in message.content if isinstance(block, ToolUseBlock)]
+[
+    &#x27;mcp__bank__lookup_account&#x27;,
+    &#x27;Agent&#x27;,
+    &#x27;mcp__bank__get_recent_transactions&#x27;,
+]</code></pre></div><p class="ex-help"><code>text()</code>, <code>tool_call()</code> and <code>result()</code> build fake messages. They come from <code>tests/fake_sdk.py</code>.</p></div></details>
+      </div>
+    </article>
+    <article class="card split" data-k="closure factory callback fixed signature partial">
+      <div class="entry-text">
+        <h3>Factories (closures)</h3>
+        <p>When a library fixes a callback's arguments (hooks, tools, <code>can_use_tool</code>), get extra data in by wrapping:</p>
+        <p class="small muted"><code>functools.partial</code> or a class with <code>__call__</code> would also work. Avoid module-level globals: runs and tests would share them.</p>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>def make_thing(extra):
+    async def callback(fixed, args, here):
+        use(extra)    <span class="cm"># remembered from make_thing</span>
+    return callback</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">A concrete version: two hooks, each remembering its own list.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Input</span><div class="code"><pre><code class="language-python">def make_logger(log):
+    async def hook(input_data, tool_use_id, context):
+        log.append(input_data[&quot;tool_name&quot;])
+        return {}
+    return hook
+
+run_a, run_b = [], []
+hook_a, hook_b = make_logger(run_a), make_logger(run_b)</code></pre></div></div><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">&gt;&gt;&gt; await hook_a({&quot;tool_name&quot;: &quot;lookup_account&quot;}, None, None)
+{}
+&gt;&gt;&gt; await hook_b({&quot;tool_name&quot;: &quot;get_card_status&quot;}, None, None)
+{}
+&gt;&gt;&gt; run_a, run_b
+([&#x27;lookup_account&#x27;], [&#x27;get_card_status&#x27;])</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="async await async for async with comprehension asyncio timeouterror from none">
+      <div class="entry-text">
+        <h3>Async in one card</h3>
+        <div class="tbl"><table>
+        <tbody>
+          <tr><td><code>await x</code></td><td class="w">Pause here until <code>x</code> is done. Other work can run meanwhile.</td></tr>
+          <tr><td><code>async for m in s</code></td><td class="w">Loop over items as they arrive</td></tr>
+          <tr><td><code>[m async for m in s]</code></td><td class="w">Collect them all into a list</td></tr>
+          <tr><td><code>async with o as v</code></td><td class="w"><code>v</code> is what <code>__aenter__</code> returns. <code>__aexit__</code> always runs at the end.</td></tr>
+          <tr><td><code>asyncio.wait_for(c, t)</code></td><td class="w">Give up after <code>t</code> seconds. Raises <code>asyncio.TimeoutError</code>.</td></tr>
+          <tr><td><code>raise E from None</code></td><td class="w">Hide the error you caught. <code>from e</code> keeps it as the cause.</td></tr>
+        </tbody>
+      </table></div>
+        <p class="small muted"><code>asyncio.TimeoutError</code> is the same as <code>TimeoutError</code> from Python 3.11, but not in 3.10. Catching the asyncio one works on both. <code>asyncio.timeout()</code> is 3.11+ only.</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- ===================== 12. TESTING ===================== -->
+<section class="sec" id="testing">
+  <div class="sec-head">
+    <span class="sec-num">12</span>
+    <h2>Testing with the fake runner</h2>
+    <a class="doc" href="https://docs.pytest.org/en/stable/" target="_blank" rel="noopener">pytest docs ↗</a>
+    <p class="say"><b>In one line:</b> Fake only the SDK boundary, <code>runner.run</code>. Queue the messages it should return, call your code, then check both the result and the options you sent.</p>
+  </div>
+  <div class="entries">
+    <article class="card split" data-k="fake_run add calls fixture test example assert options">
+      <div class="entry-text">
+        <h3>A test</h3>
+        <div class="callout"><b>Why check the options too:</b> the fake plays back whatever you queue, even structured output you never asked for. Only the options show what the real model would have been told.</div>
+      </div>
+      <div class="entry-code">
+        <div class="code"><pre><code>async def test_assess_case_uses_the_runner(fake_run, registry):
+    fake_run.add([
+        tool_call("mcp__bank__lookup_account",
+                  account_id="ACC-1001"),
+        <span class="cm"># a dict that matches the schema</span>
+        result("done", structured_output=VALID_ASSESSMENT),
+    ])
+    run = await assess_case("Account: ACC-1001\n…", registry,
+                            TEST_SETTINGS)
+
+    assert run.assessment.recommended_action == "escalate"
+    prompt, options = fake_run.calls[0]
+    schema = CaseAssessment.model_json_schema()
+    assert options.output_format["schema"] == schema</code></pre></div>
+      <details class="ex"><summary><span class="ex-sum">Example</span><span class="ex-note">The real result in your repo, and what it printed when assess_case used the wrong options builder.</span></summary><div class="ex-body"><div class="ex-pane"><span class="ex-label">Output</span><pre class="ex-out"><code class="language-python-repl">$ python -m pytest tests/unit/test_task10_assessment.py \
+    ::test_assess_case_uses_the_runner -q
+1 passed in 0.02s
+
+# Earlier, with build_orchestrator_options by mistake:
+&gt;       assert options.output_format[&quot;schema&quot;] == CaseAssessment.model_json_schema()
+E       TypeError: &#x27;NoneType&#x27; object is not subscriptable</code></pre></div></div></details>
+      </div>
+    </article>
+    <article class="card solo has-table" data-k="helpers text tool_call result fake_sdk parent">
+      <div class="entry-text">
+        <h3>Message helpers (<code>tests/fake_sdk.py</code>)</h3>
+        <div class="tbl"><table>
+        <tbody>
+          <tr><td><code>text("…", parent=None)</code></td><td class="w">AssistantMessage with one TextBlock. Pass <code>parent</code> to make it a subagent's.</td></tr>
+          <tr><td><code>tool_call(name, parent=None, tool_id=None, **args)</code></td><td class="w">AssistantMessage with one ToolUseBlock. Its id is <code>tool_id</code> or <code>"id-&lt;name&gt;"</code>.</td></tr>
+          <tr><td><code>result(text, is_error=, num_turns=, cost=, subtype=, structured_output=)</code></td><td class="w">The ResultMessage</td></tr>
+          <tr><td><code>fake_run.add(list, list, …)</code></td><td class="w">One list of messages per <code>runner.run</code> call</td></tr>
+          <tr><td><code>fake_run.calls[i]</code></td><td class="w"><code>(prompt, options)</code> for each call</td></tr>
+        </tbody>
+      </table></div>
+        <p class="small">Run with <code>python -m pytest tests/unit/test_task10_assessment.py -q</code>. Live tests: <code>python -m pytest -m live</code>.</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<p id="empty" hidden>Nothing matches that filter. Press Esc to clear it.</p>
+</main>
+
+    <footer>Checked against <code>claude-agent-sdk</code> 0.2.190 and code.claude.com/docs/en/agent-sdk on 16 Dec 2026.</footer>
+  </div>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+(() => {
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const q = $("#q"), count = $("#count"), empty = $("#empty"), toc = $("#toc");
+  const side = $("#side"), scrim = $("#scrim"), openBtn = $("#open"), closeBtn = $("#close"), mcur = $("#mcur");
+  const secs = [...document.querySelectorAll(".sec")];
+  const cards = [...document.querySelectorAll(".card")];
+  const narrow = matchMedia("(max-width: 1023px)");
+
+  // ----- syntax colours -----
+  if (window.hljs) {
+    try {
+      hljs.configure({ ignoreUnescapedHTML: true });
+      document.querySelectorAll("pre code").forEach(el => {
+        if (![...el.classList].some(c => c.startsWith("language-"))) el.classList.add("language-python");
+        hljs.highlightElement(el);
+      });
+    } catch (err) { /* plain code still reads fine */ }
+  }
+
+  // ----- contents tree, built from the page -----
+  const secItem = new Map(), cardItem = new Map();
+  const list = document.createElement("ol");
+  list.className = "toc";
+  secs.forEach(sec => {
+    const li = document.createElement("li");
+    li.className = "toc-sec";
+    const a = document.createElement("a");
+    a.className = "toc-link";
+    a.href = "#" + sec.id;
+    const n = document.createElement("span"); n.className = "n"; n.textContent = sec.querySelector(".sec-num").textContent;
+    const t = document.createElement("span"); t.textContent = sec.querySelector("h2").textContent;
+    const c = document.createElement("span"); c.className = "chev"; c.setAttribute("aria-hidden", "true");
+    a.append(n, t, c);
+    const wrap = document.createElement("div");
+    wrap.className = "toc-sub-wrap";
+    const sub = document.createElement("ol");
+    sub.className = "toc-sub";
+    sec.querySelectorAll(".card").forEach((card, i) => {
+      card.id = sec.id + "-" + (i + 1);
+      const sli = document.createElement("li");
+      const sa = document.createElement("a");
+      sa.href = "#" + card.id;
+      sa.textContent = card.querySelector("h3").textContent;
+      sli.appendChild(sa);
+      sub.appendChild(sli);
+      cardItem.set(card, sli);
+    });
+    wrap.appendChild(sub);
+    li.append(a, wrap);
+    list.appendChild(li);
+    secItem.set(sec, li);
+  });
+  toc.appendChild(list);
+
+  // ----- drawer on narrow screens -----
+  let drawerOpen = false;
+  function syncInert() { side.inert = narrow.matches && !drawerOpen; }
+  function openDrawer() {
+    drawerOpen = true;
+    side.classList.add("show");
+    scrim.hidden = false;
+    document.body.classList.add("lock");
+    openBtn.setAttribute("aria-expanded", "true");
+    syncInert();
+    const act = side.querySelector(".toc-sec.active > .toc-link");
+    if (act) act.scrollIntoView({ block: "center" });
+  }
+  function closeDrawer(returnFocus) {
+    if (!drawerOpen) return;
+    drawerOpen = false;
+    side.classList.remove("show");
+    scrim.hidden = true;
+    document.body.classList.remove("lock");
+    openBtn.setAttribute("aria-expanded", "false");
+    syncInert();
+    if (returnFocus) openBtn.focus();
+  }
+  openBtn.addEventListener("click", openDrawer);
+  closeBtn.addEventListener("click", () => closeDrawer(true));
+  scrim.addEventListener("click", () => closeDrawer(true));
+  narrow.addEventListener("change", () => { if (!narrow.matches) closeDrawer(false); syncInert(); });
+  syncInert();
+
+  // ----- jumping from the contents -----
+  toc.addEventListener("click", e => {
+    const a = e.target.closest("a");
+    if (!a) return;
+    const target = document.getElementById(a.getAttribute("href").slice(1));
+    if (narrow.matches) closeDrawer(false);
+    if (target && target.classList.contains("card")) {
+      target.classList.remove("flash");
+      void target.offsetWidth;
+      target.classList.add("flash");
+      setTimeout(() => target.classList.remove("flash"), 1600);
+    }
+  });
+
+  // ----- which section and card you're reading -----
+  const filtering = () => q.value.trim() !== "";
+  let curSec, curCard;
+  function setActive(sec, card) {
+    if (sec !== curSec) {
+      curSec = sec;
+      secItem.forEach((li, s) => {
+        li.classList.toggle("active", s === sec);
+        if (!filtering()) li.classList.toggle("open", s === sec);
+      });
+      mcur.textContent = sec ? sec.querySelector("h2").textContent : "";
+      const li = secItem.get(sec);
+      if (li && !narrow.matches) {
+        const top = li.offsetTop - side.offsetTop;
+        if (top < side.scrollTop + 60 || top > side.scrollTop + side.clientHeight - 160) {
+          side.scrollTo({ top: Math.max(0, top - 120) });
+        }
+      }
+    }
+    if (card !== curCard) {
+      curCard = card;
+      cardItem.forEach((li, c) => li.classList.toggle("active", c === card));
+    }
+  }
+  function spy() {
+    const line = narrow.matches ? 72 : 24;
+    const visible = secs.filter(s => !s.hidden);
+    if (!visible.length) { setActive(null, null); return; }
+    let sec = visible[0];
+    for (const s of visible) {
+      if (s.getBoundingClientRect().top <= line + 40) sec = s; else break;
+    }
+    const atBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    if (atBottom) sec = visible[visible.length - 1];
+    const inSec = [...sec.querySelectorAll(".card:not([hidden])")];
+    let card = null, bestTop = -Infinity;
+    for (const c of inSec) {
+      const r = c.getBoundingClientRect();
+      if (r.top <= line + 80 && r.bottom > line + 80) { card = c; break; }
+      if (r.top <= line + 80 && r.top > bestTop) { bestTop = r.top; card = c; }
+    }
+    if (!card) card = inSec[0] || null;
+    setActive(sec, card);
+  }
+  let ticking = false;
+  addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => { ticking = false; spy(); });
+  }, { passive: true });
+  addEventListener("resize", spy);
+
+  // ----- filter -----
+  const text = new Map(cards.map(c => {
+    const copy = c.cloneNode(true);
+    copy.querySelectorAll(".ex").forEach(e => e.remove());
+    return [c, (copy.textContent + " " + (c.dataset.k || "")).toLowerCase()];
+  }));
+  function apply() {
+    const terms = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    cards.forEach(c => {
+      const ok = terms.every(t => text.get(c).includes(t));
+      c.hidden = !ok;
+      cardItem.get(c).hidden = !ok;
+      if (ok) shown++;
+    });
+    secs.forEach(s => {
+      const has = !!s.querySelector(".card:not([hidden])");
+      s.hidden = !has;
+      secItem.get(s).hidden = !has;
+    });
+    empty.hidden = shown > 0;
+    count.hidden = !terms.length;
+    count.textContent = shown + " of " + cards.length + " cards match";
+    curSec = undefined;
+    curCard = undefined;
+    if (terms.length) secItem.forEach(li => li.classList.add("open"));
+    spy();
+  }
+  q.addEventListener("input", apply);
+
+  document.addEventListener("keydown", e => {
+    const typing = e.target.matches("input, textarea");
+    if (e.key === "/" && !typing) {
+      e.preventDefault();
+      if (narrow.matches) openDrawer();
+      q.focus();
+      q.select();
+    } else if (e.key === "Escape") {
+      if (document.activeElement === q && q.value) { q.value = ""; apply(); }
+      else if (drawerOpen) closeDrawer(true);
+      else if (document.activeElement === q) q.blur();
+    }
+  });
+
+  // ----- copy buttons -----
+  document.querySelectorAll(".code").forEach(box => {
+    const code = box.querySelector("code");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "copy";
+    b.textContent = "Copy";
+    b.addEventListener("click", () => {
+      const done = label => { b.textContent = label; setTimeout(() => { b.textContent = "Copy"; }, 1400); };
+      const select = () => {
+        const r = document.createRange();
+        r.selectNodeContents(code);
+        const s = window.getSelection();
+        s.removeAllRanges();
+        s.addRange(r);
+        done("Selected");
+      };
+      try { navigator.clipboard.writeText(code.innerText).then(() => done("Copied"), select); }
+      catch (err) { select(); }
+    });
+    box.appendChild(b);
+  });
+
+  // ----- open or close every example -----
+  const exToggle = $("#extoggle");
+  const allEx = [...document.querySelectorAll(".ex")];
+  function syncToggle() {
+    const allOpen = allEx.every(d => d.open);
+    exToggle.textContent = allOpen ? "Close all examples" : "Open all examples";
+    exToggle.setAttribute("aria-pressed", String(allOpen));
+  }
+  exToggle.addEventListener("click", () => {
+    const open = !allEx.every(d => d.open);
+    allEx.forEach(d => { d.open = open; });
+    syncToggle();
+  });
+  allEx.forEach(d => d.addEventListener("toggle", syncToggle));
+
+  apply();
+})();
+</script>
+</body>
+</html>
