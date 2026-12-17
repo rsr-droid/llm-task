@@ -1115,7 +1115,7 @@ options = dataclasses.replace(
           <tr><td><code>agents</code></td><td class="w">Subagents, as <code>{"name": AgentDefinition(...)}</code></td></tr>
           <tr><td><code>output_format</code></td><td class="w">A JSON schema for structured output</td></tr>
           <tr><td><code>system_prompt</code>, <code>model</code></td><td class="w">The main agent's prompt and model</td></tr>
-          <tr><td><code>max_turns</code>, <code>max_budget_usd</code></td><td class="w">Hard limits. Hitting one ends the run with an <code>error_…</code> subtype.</td></tr>
+          <tr><td><code>max_turns</code>, <code>max_budget_usd</code></td><td class="w">Hard limits. Hitting one ends the run with <code>is_error=True</code> and <code>subtype</code> <code>"error_max_turns"</code> or <code>"error_max_budget_usd"</code> (check <code>subtype</code>, not <code>stop_reason</code>). Don't send the half-finished text: hand the message to a person. Turns catch loops; budget catches a few huge or expensive turns.</td></tr>
           <tr><td><code>setting_sources</code></td><td class="w"><code>[]</code> means don't load settings or CLAUDE.md files from disk</td></tr>
           <tr><td><code>env</code></td><td class="w">Environment variables for the agent process</td></tr>
         </tbody>
@@ -1416,6 +1416,7 @@ gated = {sdk_tool_name(&quot;get_recent_transactions&quot;),
         <h3>What to return</h3>
         <p class="small">With <code>"allow"</code>, the hook approves the call itself. To change the input but still let the normal permission checks run, leave <code>permissionDecision</code> out.</p>
         <div class="callout"><b>Silent failure:</b> <code>{"decision": "deny", "reason": "…"}</code> is not a valid deny. The call still goes through.</div>
+        <p class="small">A denied call never runs, so <code>PostToolUse</code> never fires for it. Blocked attempts are <b>not</b> in an audit log built from <code>PostToolUse</code>; record them in the <code>PreToolUse</code> hook if you need them. Claude reads <code>permissionDecisionReason</code> and usually retries properly, so say how to fix it.</p>
       </div>
       <div class="entry-code">
         <div class="code"><pre><code><span class="cm"># Block the call</span>
@@ -1463,6 +1464,7 @@ return {}</code></pre></div>
         <h3>Register hooks</h3>
         <ul class="small">
         <li><code>matcher</code> only checks the <b>tool name</b>, never the arguments. Leave it out to match every tool.</li>
+        <li><b>Silent failure:</b> drop the matcher from <code>require_escalation_reason</code> and it runs before <b>every</b> tool. <code>lookup_account</code> has no <code>reason</code>, so every call is denied.</li>
         <li>It can be a regex: <code>"^mcp__"</code> means all MCP tools, <code>"A|B"</code> means either one.</li>
         <li>Hooks fire for subagents' tool calls too. <code>agent_id</code> tells you when that's happened.</li>
       </ul>
@@ -1696,7 +1698,7 @@ except ValidationError:
     <article class="card split" data-k="detect delegation subagent_type parent_tool_use_id subagent_tool_calls agent task loop">
       <div class="entry-text">
         <h3>Who delegated, and what the subagents did</h3>
-        <p class="small">Check <code>parent_tool_use_id</code> <b>first</b>, so delegations only count main-agent calls. A bank tool the main agent calls itself lands in neither list.</p>
+        <p class="small">Check <code>parent_tool_use_id</code> <b>first</b>, so delegations only count main-agent calls. A bank tool the main agent calls itself lands in neither list. To keep it, add a final <code>else: main_tool_calls.append(block.name)</code>, so every call lands in exactly one list.</p>
       </div>
       <div class="entry-code">
         <div class="code"><pre><code>for message in messages:
@@ -1814,7 +1816,7 @@ except ValidationError:
         <div class="tbl"><table>
         <thead><tr><th></th><th>query()</th><th>ClaudeSDKClient</th></tr></thead>
         <tbody>
-          <tr><td>Session</td><td>New each time</td><td>Reuses the same one</td></tr>
+          <tr><td>Session</td><td>New each time, unless you pass <code>resume=session_id</code></td><td>Reuses the same one</td></tr>
           <tr><td>Exchanges</td><td>One</td><td>Many, same context</td></tr>
           <tr><td>Connection</td><td>Automatic</td><td>You connect and disconnect</td></tr>
           <tr><td>Interrupts</td><td>No</td><td>Yes</td></tr>
@@ -1924,6 +1926,8 @@ TimeoutError: No reply within 0.1 seconds
           <tr><td class="w">Never delegates</td><td class="w"><code>tools=[]</code> turned off <code>Agent</code></td><td class="w"><code>tools=["Agent"]</code>, and add <code>"Agent"</code> to <code>allowed_tools</code></td></tr>
           <tr><td class="w">Delegates, but the subagent has no tools</td><td class="w">Plain names in <code>AgentDefinition.tools</code></td><td class="w">SDK names</td></tr>
           <tr><td class="w">The hook doesn't block anything</td><td class="w">Wrong return shape</td><td class="w"><code>hookSpecificOutput</code> with <code>permissionDecision: "deny"</code></td></tr>
+          <tr><td class="w"><code>can_use_tool</code> is set up right, but gated calls still fail</td><td class="w"><code>def check</code>, not <code>async def</code>. The SDK awaits it, hits a <code>TypeError</code>, and swallows it: the call just fails</td><td class="w"><code>async def check(...)</code></td></tr>
+          <tr><td class="w">Every tool call is denied</td><td class="w">A <code>PreToolUse</code> hook with no <code>matcher</code> that checks a field only one tool has</td><td class="w">Add <code>matcher=sdk_tool_name("the_tool")</code></td></tr>
           <tr><td class="w">The hook crashes with <code>KeyError</code></td><td class="w"><code>input_data["tool_input"]["reason"]</code></td><td class="w"><code>.get("tool_input", {}).get("reason", "")</code></td></tr>
           <tr><td class="w">The reply stops at "Let me check…"</td><td class="w">Took the <b>first</b> TextBlock</td><td class="w">Use <code>ResultMessage.result</code></td></tr>
           <tr><td class="w">Cost and turns are always 0</td><td class="w">Never read the ResultMessage</td><td class="w">Read the last ResultMessage</td></tr>
@@ -2068,6 +2072,13 @@ msgs = messages</code></pre></div></div><div class="ex-pane"><span class="ex-lab
         <h3>Factories (closures)</h3>
         <p>When a library fixes a callback's arguments (hooks, tools, <code>can_use_tool</code>), get extra data in by wrapping:</p>
         <p class="small muted"><code>functools.partial</code> or a class with <code>__call__</code> would also work. Avoid module-level globals: runs and tests would share them.</p>
+        <div class="callout"><b>Loop gotcha:</b> a function defined straight inside a <code>for</code> loop looks the loop variable up when it's <b>called</b>, not when it's defined. By then the loop has finished, so every function sees the last value. Each <code>_wrap(source)</code> call gets its own <code>source</code>, which is why it's a separate function.</div>
+        <div class="code"><pre><code class="language-python">fs = []
+for i in ["lookup_account", "get_card_status", "get_recent_transactions"]:
+    def h(): return i
+    fs.append(h)
+print([f() for f in fs])
+<span class="cm"># ['get_recent_transactions', 'get_recent_transactions', 'get_recent_transactions']</span></code></pre></div>
       </div>
       <div class="entry-code">
         <div class="code"><pre><code>def make_thing(extra):
