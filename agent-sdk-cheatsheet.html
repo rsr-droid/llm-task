@@ -1105,16 +1105,16 @@ options = dataclasses.replace(
         <h3>The fields that matter</h3>
         <div class="tbl"><table>
         <tbody>
-          <tr><td><code>mcp_servers</code></td><td class="w">Your custom tools, as <code>{"bank": server}</code></td></tr>
-          <tr><td><code>tools</code></td><td class="w">Which <b>built-in</b> tools exist. <code>[]</code> means none. <code>["Agent"]</code> means only the subagent tool. Your MCP tools aren't affected.</td></tr>
-          <tr><td><code>allowed_tools</code></td><td class="w">Run these without asking. It does <b>not</b> hide other tools.</td></tr>
-          <tr><td><code>disallowed_tools</code></td><td class="w"><code>"Bash"</code> removes the tool. <code>"Bash(rm *)"</code> denies matching calls in every mode.</td></tr>
-          <tr><td><code>permission_mode</code></td><td class="w">What happens to calls nothing else decided (see <a href="#permissions">Permissions</a>)</td></tr>
-          <tr><td><code>can_use_tool</code></td><td class="w">Your async approve/deny/change callback</td></tr>
-          <tr><td><code>hooks</code></td><td class="w"><code>{"PreToolUse": [HookMatcher(...)], ...}</code></td></tr>
-          <tr><td><code>agents</code></td><td class="w">Subagents, as <code>{"name": AgentDefinition(...)}</code></td></tr>
-          <tr><td><code>output_format</code></td><td class="w">A JSON schema for structured output</td></tr>
-          <tr><td><code>system_prompt</code>, <code>model</code></td><td class="w">The main agent's prompt and model</td></tr>
+          <tr><td><code>mcp_servers</code></td><td class="w">Your own tools. You pack them into a "server" and hand it over: <code>{"bank": server}</code>.</td></tr>
+          <tr><td><code>tools</code></td><td class="w">Which of Claude Code's <b>own</b> tools (Bash, Read, Agent…) exist. <code>[]</code> = none. <code>["Agent"]</code> = only the one that starts subagents. Doesn't touch your bank tools.</td></tr>
+          <tr><td><code>allowed_tools</code></td><td class="w">A list of tools that are <b>pre-approved</b>: they run straight away, no checks. Tools not on it still exist; they just have to get permission another way.</td></tr>
+          <tr><td><code>disallowed_tools</code></td><td class="w">A block list. <code>"Bash"</code> removes the tool. <code>"Bash(rm *)"</code> blocks just those calls.</td></tr>
+          <tr><td><code>permission_mode</code></td><td class="w">What to do with a tool that <b>isn't</b> pre-approved. <code>"dontAsk"</code> = refuse it. <code>"default"</code> = ask <code>can_use_tool</code>. (See <a href="#permissions">Permissions</a>.)</td></tr>
+          <tr><td><code>can_use_tool</code></td><td class="w">A function <b>you</b> write that the SDK asks "can Claude run this tool call?" It answers yes, no, or yes-but-changed. Only asked about tools that aren't pre-approved.</td></tr>
+          <tr><td><code>hooks</code></td><td class="w">Functions <b>you</b> write that the SDK runs at set moments, like just before or just after any tool. They can watch, log or block.</td></tr>
+          <tr><td><code>agents</code></td><td class="w">Your subagents (specialists the main agent can hand work to): <code>{"name": AgentDefinition(...)}</code>.</td></tr>
+          <tr><td><code>output_format</code></td><td class="w">"Answer in exactly this JSON shape." Pass a JSON schema; the answer lands in <code>ResultMessage.structured_output</code>.</td></tr>
+          <tr><td><code>system_prompt</code>, <code>model</code></td><td class="w">The main agent's instructions, and which Claude model it uses.</td></tr>
           <tr><td><code>max_turns</code>, <code>max_budget_usd</code></td><td class="w">Hard limits. Hitting one ends the run with <code>is_error=True</code> and <code>subtype</code> <code>"error_max_turns"</code> or <code>"error_max_budget_usd"</code> (check <code>subtype</code>, not <code>stop_reason</code>). Don't send the half-finished text: hand the message to a person. Turns catch loops; budget catches a few huge or expensive turns.</td></tr>
           <tr><td><code>setting_sources</code></td><td class="w"><code>[]</code> means don't load settings or CLAUDE.md files from disk</td></tr>
           <tr><td><code>env</code></td><td class="w">Environment variables for the agent process</td></tr>
@@ -1233,19 +1233,35 @@ tools = [_wrap(registry.get(n)) for n in registry.names()]</code></pre></div>
     <span class="sec-num">05</span>
     <h2>Permissions</h2>
     <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/permissions" target="_blank" rel="noopener">Permissions ↗</a>
-    <p class="say"><b>In one line:</b> Each tool call goes through a fixed order of checks. <code>can_use_tool</code> is last, so it only sees calls nothing earlier approved or denied.</p>
+    <p class="say"><b>In one line:</b> Every time Claude wants to use a tool, the SDK runs through a checklist in order. The first check that says yes or no wins. <code>can_use_tool</code> is last, so it only gets asked if nothing before it decided.</p>
   </div>
   <div class="entries">
+    <article class="card solo has-table" data-k="plain english glossary what is can_use_tool hook allowed_tools permission_mode">
+      <div class="entry-text">
+        <h3>The four controls, in plain English</h3>
+        <div class="tbl"><table>
+        <thead><tr><th>Thing</th><th>What it is</th><th>Think of it as</th></tr></thead>
+        <tbody>
+          <tr><td><code>allowed_tools</code></td><td class="w">A list of tools that run with no questions asked</td><td class="w">A guest list: on it, you walk straight in</td></tr>
+          <tr><td><code>permission_mode</code></td><td class="w">What happens to tools <b>not</b> on that list</td><td class="w">The door policy: "turn them away" (<code>dontAsk</code>) or "ask the manager" (<code>default</code>)</td></tr>
+          <tr><td><code>can_use_tool</code></td><td class="w">Your function that decides about one tool call, by looking at its arguments</td><td class="w">The manager: "which account is this for? OK / no / OK, but only 20"</td></tr>
+          <tr><td><code>PreToolUse</code> hook</td><td class="w">Your function that runs before <b>every</b> matching tool call, even guest-list ones</td><td class="w">Security at the door: checks everyone, every time</td></tr>
+        </tbody>
+      </table></div>
+        <p class="small">The catch: guests skip the manager. If a tool is in <code>allowed_tools</code>, <code>can_use_tool</code> never sees it. If you need a check that <b>can't</b> be skipped, use a hook.</p>
+      </div>
+    </article>
     <article class="card solo" data-k="evaluation order hooks deny ask mode allow can_use_tool">
       <div class="entry-text">
         <h3>The order every tool call goes through</h3>
+        <p class="small">Top to bottom. As soon as one step says yes or no, the rest are skipped.</p>
         <ol class="steps">
-        <li><span><b>Hooks</b>: <code>PreToolUse</code> can deny, allow or change the call.</span></li>
-        <li><span><b>Deny rules</b>: <code>disallowed_tools</code>.</span></li>
-        <li><span><b>Ask rules</b>.</span></li>
-        <li><span><b>Permission mode</b>: e.g. <code>bypassPermissions</code> approves.</span></li>
-        <li><span><b>Allow rules</b>: <code>allowed_tools</code> approves here, so the call stops.</span></li>
-        <li><span><b><code>can_use_tool</code></b>: only calls that got this far. In <code>dontAsk</code> mode they're denied instead, and your callback never runs.</span></li>
+        <li><span><b>Your <code>PreToolUse</code> hooks</b> run. They can block it, approve it, or change its arguments.</span></li>
+        <li><span><b>Block list</b> (<code>disallowed_tools</code>). On it? Refused.</span></li>
+        <li><span><b>"Ask" rules</b> from settings. Rarely used here.</span></li>
+        <li><span><b>The mode itself</b>. Some modes approve things outright, e.g. <code>bypassPermissions</code> approves nearly everything.</span></li>
+        <li><span><b>Guest list</b> (<code>allowed_tools</code>). On it? Approved, and checking stops here.</span></li>
+        <li><span><b><code>can_use_tool</code></b>, if nothing above decided. In <code>dontAsk</code> mode this step is replaced by a flat "no", so your function is never called.</span></li>
       </ol>
       </div>
     </article>
@@ -1254,12 +1270,12 @@ tools = [_wrap(registry.get(n)) for n in registry.names()]</code></pre></div>
         <h3>Permission modes</h3>
         <div class="tbl"><table>
         <tbody>
-          <tr><td><code>"default"</code></td><td class="w">Nothing auto-approved by the mode. Calls go to <code>can_use_tool</code>.</td></tr>
-          <tr><td><code>"dontAsk"</code></td><td class="w">Anything not already approved is <b>denied</b>, without calling <code>can_use_tool</code>. Good for headless runs.</td></tr>
+          <tr><td><code>"default"</code></td><td class="w">Not on the guest list? <b>Ask <code>can_use_tool</code></b>. Use this when you have a permission check.</td></tr>
+          <tr><td><code>"dontAsk"</code></td><td class="w">Not on the guest list? <b>Refuse</b>, and don't ask anyone. Good for a service with no human around and no permission check.</td></tr>
           <tr><td><code>"bypassPermissions"</code></td><td class="w">Approves almost everything. Avoid.</td></tr>
-          <tr><td><code>"acceptEdits"</code></td><td class="w">Approves file edits in the working directory</td></tr>
-          <tr><td><code>"plan"</code></td><td class="w">Edits go to <code>can_use_tool</code> even if an allow rule matches</td></tr>
-          <tr><td><code>"auto"</code></td><td class="w">A model classifier allows or blocks each action</td></tr>
+          <tr><td><code>"acceptEdits"</code></td><td class="w">Approves file edits in the working folder. Not relevant to the bank tools.</td></tr>
+          <tr><td><code>"plan"</code></td><td class="w">File edits always go to <code>can_use_tool</code>, even if they're on the guest list.</td></tr>
+          <tr><td><code>"auto"</code></td><td class="w">A model decides whether to allow or block each action.</td></tr>
         </tbody>
       </table></div>
       </div>
@@ -1267,6 +1283,19 @@ tools = [_wrap(registry.get(n)) for n in registry.names()]</code></pre></div>
     <article class="card split" data-k="can_use_tool callback permissionresultallow permissionresultdeny updated_input cap limit">
       <div class="entry-text">
         <h3><code>can_use_tool</code>: approve, deny or change</h3>
+        <p class="small"><b>What it is:</b> a function you write. When Claude wants a tool that isn't pre-approved, the SDK calls it with three things and waits for your answer.</p>
+        <ol class="steps small">
+        <li><span><code>tool_name</code>: which tool, full name, e.g. <code>"mcp__bank__lookup_account"</code>.</span></li>
+        <li><span><code>input_data</code>: the arguments Claude picked, e.g. <code>{"account_id": "ACC-1001"}</code>.</span></li>
+        <li><span><code>context</code>: extra info you can ignore.</span></li>
+      </ol>
+        <p class="small"><b>You answer with one of:</b></p>
+        <ul class="small">
+        <li><b>Yes, as is:</b> <code>PermissionResultAllow(updated_input=input_data)</code></li>
+        <li><b>Yes, but changed:</b> <code>PermissionResultAllow(updated_input=changed)</code></li>
+        <li><b>No:</b> <code>PermissionResultDeny(message="…")</code>. Claude reads the message.</li>
+      </ul>
+        <p class="small"><b>Why it's built inside <code>make_permission_check</code>:</b> the SDK only passes those three things. Your check also needs to know whose account this is, so the outer function takes <code>customer_account</code> and the inner <code>check</code> remembers it.</p>
         <ul class="small">
         <li><code>updated_input</code>: the SDK runs the tool with <b>this</b> dict instead of Claude's.</li>
         <li><code>{**input_data, "limit": 20}</code> copies every key, then the later <code>"limit"</code> replaces the copied one.</li>
@@ -1314,9 +1343,9 @@ PermissionResultAllow(
       <div class="entry-text">
         <h3>Make sure <code>can_use_tool</code> actually runs</h3>
         <ul>
-        <li>The tool is <b>not</b> in <code>allowed_tools</code>. Allowed tools stop at step 5.</li>
-        <li><code>permission_mode="default"</code>, not <code>"dontAsk"</code> or <code>"bypassPermissions"</code>.</li>
-        <li>The callback is <code>async def</code>.</li>
+        <li>The tool is <b>not</b> in <code>allowed_tools</code>. Guest-list tools are approved before your check gets a look.</li>
+        <li><code>permission_mode="default"</code>. <code>"dontAsk"</code> refuses before asking; <code>"bypassPermissions"</code> approves before asking.</li>
+        <li>The function is <code>async def</code>. A plain <code>def</code> fails quietly and the call is lost.</li>
         <li>You compare against <code>mcp__bank__…</code> names, not plain ones.</li>
       </ul>
       </div>
@@ -1352,9 +1381,11 @@ gated = {sdk_tool_name(&quot;get_recent_transactions&quot;),
         <div class="tbl"><table>
         <thead><tr><th></th><th>PreToolUse hook</th><th>can_use_tool</th></tr></thead>
         <tbody>
-          <tr><td>Runs</td><td class="w">First, on every matching call, even allowed tools</td><td class="w">Last, only on calls nothing else decided</td></tr>
-          <tr><td>Use for</td><td class="w">Rules that must always apply</td><td class="w">Approval decisions about specific calls</td></tr>
-          <tr><td>Deny with</td><td class="w">A <code>hookSpecificOutput</code> dict</td><td class="w"><code>PermissionResultDeny(...)</code></td></tr>
+          <tr><td>When it runs</td><td class="w">First, before <b>every</b> matching tool call, guest list or not</td><td class="w">Last, and <b>only</b> if nothing earlier said yes or no</td></tr>
+          <tr><td>Can it be skipped?</td><td class="w">No</td><td class="w">Yes: by <code>allowed_tools</code> or <code>dontAsk</code></td></tr>
+          <tr><td>Use it for</td><td class="w">Rules that must <b>always</b> hold, e.g. "every escalation needs a real reason"</td><td class="w">Per-call yes/no decisions, e.g. "only this customer's account"</td></tr>
+          <tr><td>Say no with</td><td class="w">A <code>hookSpecificOutput</code> dict with <code>"permissionDecision": "deny"</code></td><td class="w"><code>PermissionResultDeny(message="…")</code></td></tr>
+          <tr><td>Say "no opinion" with</td><td class="w"><code>return {}</code></td><td class="w">(Not possible: you must allow or deny)</td></tr>
         </tbody>
       </table></div>
       </div>
@@ -1368,16 +1399,16 @@ gated = {sdk_tool_name(&quot;get_recent_transactions&quot;),
     <span class="sec-num">06</span>
     <h2>Hooks</h2>
     <a class="doc" href="https://code.claude.com/docs/en/agent-sdk/hooks" target="_blank" rel="noopener">Hooks ↗</a>
-    <p class="say"><b>In one line:</b> An async function the SDK calls at set moments (before a tool, after a tool, when a subagent stops), always with the same three inputs. Return <code>{}</code> to let things carry on.</p>
+    <p class="say"><b>In one line:</b> A hook is a function you write that the SDK runs automatically at a set moment: just before a tool runs (<code>PreToolUse</code>), just after (<code>PostToolUse</code>), or when a subagent finishes (<code>SubagentStop</code>). Use it to log, check or block. Return <code>{}</code> to mean "fine, carry on".</p>
   </div>
   <div class="entries">
     <article class="card split" data-k="signature three inputs input_data tool_use_id context">
       <div class="entry-text">
         <h3>The three inputs (you can't add more)</h3>
         <ol class="steps">
-        <li><span><code>input_data</code>: a dict about what's happening. You'll use this almost every time.</span></li>
-        <li><span><code>tool_use_id</code>: this call's id. Matches a PreToolUse to its PostToolUse. <code>None</code> for non-tool events.</span></li>
-        <li><span><code>context</code>: almost empty right now. Ignore it.</span></li>
+        <li><span><code>input_data</code>: a dict describing what's happening: which tool, its arguments, and (after) what it returned. This is the one you use.</span></li>
+        <li><span><code>tool_use_id</code>: an ID for this one tool call, the same before and after, so you can pair them up. <code>None</code> when no tool is involved.</span></li>
+        <li><span><code>context</code>: nothing useful yet. Ignore it.</span></li>
       </ol>
       </div>
       <div class="entry-code">

@@ -80,6 +80,7 @@ class OrchestratorSummary:
     is_error: bool
     delegations: list[str] = field(default_factory=list)
     subagent_tool_calls: list[str] = field(default_factory=list)
+    main_tool_calls: list[str] = field(default_factory=list)      # new
 
 
 def build_agent_definitions(specs: list[SubagentSpec] | None = None) -> dict[str, AgentDefinition]:
@@ -131,6 +132,7 @@ def summarise_orchestrator_run(messages: list[Any]) -> OrchestratorSummary:
     base = summarise_run(messages)
     delegations: list[str] = []
     subagent_tool_calls: list[str] = []
+    main_tool_calls: list[str] = []
 
     for message in messages:
         if not isinstance(message, AssistantMessage):
@@ -142,9 +144,11 @@ def summarise_orchestrator_run(messages: list[Any]) -> OrchestratorSummary:
                 subagent_tool_calls.append(block.name)
             elif block.name in (AGENT_TOOL, "Task"):
                 delegations.append(block.input.get("subagent_type", ""))
+            else:                                   # new: main agent's own tool call
+                main_tool_calls.append(block.name)
                 
     return OrchestratorSummary(
-        base.text, base.num_turns, base.total_cost_usd, base.is_error, delegations, subagent_tool_calls
+        base.text, base.num_turns, base.total_cost_usd, base.is_error, delegations, subagent_tool_calls, main_tool_calls
         )
     
 
