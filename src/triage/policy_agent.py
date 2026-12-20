@@ -34,7 +34,7 @@ def build_policy_tool(index: Index, retrieved: list[str]) -> Tool:
     """A search_policies tool. Every chunk ID it returns is appended to retrieved, once, in order."""
     def search_policies(query: str, k: int = 3) -> dict[str, Any]:
         if not query.strip():
-            raise ToolError("wuery  ust not be empty")
+            raise ToolError("query  ust not be empty")
         if not 1 <= k <= 5:
             raise ToolError("k must be between 1 and 5")
         hits = index.search(query, k=k)
